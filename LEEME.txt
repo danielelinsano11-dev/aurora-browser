@@ -1,0 +1,17 @@
+AURORA BROWSER — COMPILAR PARA WINDOWS
+
+Este proyecto genera dos archivos para Windows x64:
+- Aurora-1.0.0-x64.exe: instalador con asistente. Permite elegir la carpeta de instalación y crea acceso directo en el escritorio.
+- Aurora-Portable-1.0.0.exe: versión portable, no necesita instalación.
+
+FORMA RAPIDA (en Windows): instala Node.js 22 o posterior, descomprime la carpeta
+y haz doble clic en COMPILAR.bat.
+
+Para generar los .exe a mano:
+1. Instala Node.js 22 desde https://nodejs.org/
+2. Abre una terminal en esta carpeta.
+3. Ejecuta: npm install
+4. Ejecuta: npm run build:win
+5. Los ejecutables aparecerán en la carpeta dist.
+
+También se incluye un flujo de GitHub Actions para compilar en un runner Windows y descargar los .exe como artefacto.

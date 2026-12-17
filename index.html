@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es" data-t="dark">
+<head>
+<meta charset="UTF-8">
+<title>Aurora</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="chrome">
+  <div id="tabstrip">
+    <div id="tabs"></div>
+    <button class="ib" id="newtab" data-i="plus" title="Nueva pestaña (Ctrl+T)"></button>
+  </div>
+  <div id="toolbar">
+    <button class="ib" id="back" data-i="back" title="Atrás (Alt+←)"></button>
+    <button class="ib" id="fwd" data-i="fwd" title="Adelante (Alt+→)"></button>
+    <button class="ib" id="reload" title="Recargar (Ctrl+R)"></button>
+    <button class="ib" id="homebtn" data-i="home" title="Inicio"></button>
+    <div id="omni">
+      <span id="lock"></span>
+      <input id="url" spellcheck="false" autocomplete="off" placeholder="Busca en la web o escribe una dirección">
+      <button class="ib" id="star" data-i="star" title="Guardar marcador (Ctrl+D)"></button>
+      <div id="sug"></div>
+    </div>
+    <button class="ib" id="dlbtn" data-i="dl" title="Descargas (Ctrl+J)"></button>
+    <button class="ib" id="hisbtn" data-i="clock" title="Historial (Ctrl+H)"></button>
+    <button class="ib" id="menubtn" data-i="dots" title="Menú"></button>
+    <div id="bar"></div>
+  </div>
+  <div id="bmbar"></div>
+</header>
+
+<main id="stage">
+  <div id="views"></div>
+
+  <section id="home">
+    <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>
+    <div class="hc">
+      <h1 id="hello"></h1>
+      <p id="greet"></p>
+      <form id="hform">
+        <span data-i="search"></span>
+        <input id="hq" placeholder="Busca en la web o escribe una dirección" autocomplete="off" spellcheck="false">
+      </form>
+      <div id="tiles"></div>
+    </div>
+  </section>
+
+  <section id="err">
+    <div class="ec">
+      <span data-i="warn" class="eic"></span>
+      <h2>No se pudo cargar la página</h2>
+      <p id="emsg"></p>
+      <p class="fix">Revisa tu conexión o la dirección e inténtalo de nuevo.</p>
+      <button class="btn" id="retry">Reintentar</button>
+    </div>
+  </section>
+
+  <div id="find">
+    <input id="fq" placeholder="Buscar en la página" spellcheck="false">
+    <span id="fc">0/0</span>
+    <button class="ib" id="fprev" data-i="up" title="Anterior"></button>
+    <button class="ib" id="fnext" data-i="down" title="Siguiente"></button>
+    <button class="ib" id="fx" data-i="x" title="Cerrar"></button>
+  </div>
+
+  <aside id="panel">
+    <div class="ph"><nav id="ptabs"></nav><button class="ib" id="px" data-i="x" title="Cerrar panel"></button></div>
+    <input id="pq" placeholder="Buscar">
+    <div id="plist"></div>
+  </aside>
+</main>
+
+<div id="menu"></div>
+<div id="toasts"></div>
+<script src="renderer.js"></script>
+</body>
+</html>

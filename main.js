@@ -1,0 +1,127 @@
+const { app, BrowserWindow, Menu, ipcMain, session, clipboard, nativeTheme } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+let win, ws;
+const send = (...a) => win && !win.isDestroyed() && win.webContents.send(...a);
+const nav = wc => wc.navigationHistory || wc; // compatible con versiones nuevas y antiguas de Electron
+
+// Atajos: se capturan aquí para que funcionen aunque el foco esté dentro de una página web
+const KEYS = {
+  'ctrl+t': 'new-tab', 'ctrl+w': 'close-tab', 'ctrl+shift+t': 'reopen-tab', 'ctrl+l': 'focus-url', 'alt+d': 'focus-url',
+  'ctrl+r': 'reload', f5: 'reload', 'ctrl+shift+r': 'hard-reload', 'ctrl+f': 'find', 'ctrl+d': 'bookmark',
+  'ctrl+h': 'history', 'ctrl+j': 'downloads', 'ctrl+shift+b': 'bookmarks-bar', f12: 'devtools', 'ctrl+shift+i': 'devtools',
+  'ctrl+p': 'print', 'alt+arrowleft': 'back', 'alt+arrowright': 'forward', 'ctrl+tab': 'next-tab', 'ctrl+shift+tab': 'prev-tab',
+  'ctrl+plus': 'zoom-in', 'ctrl+minus': 'zoom-out', 'ctrl+0': 'zoom-reset', f11: 'fullscreen'
+};
+const ASK = {
+  media: 'usar tu cámara o micrófono', geolocation: 'saber tu ubicación', notifications: 'enviarte notificaciones',
+  'clipboard-read': 'leer tu portapapeles', 'display-capture': 'compartir tu pantalla', midi: 'usar dispositivos MIDI'
+};
+const asks = new Map(), dls = new Map();
+let askId = 0;
+
+function track(item) {
+  const id = Date.now() + Math.random().toString(36).slice(2, 5);
+  let p = path.join(app.getPath('downloads'), item.getFilename());
+  const { dir, name, ext } = path.parse(p);
+  for (let n = 1; fs.existsSync(p); n++) p = path.join(dir, `${name} (${n})${ext}`);
+  item.setSavePath(p);
+  dls.set(id, item);
+  const info = state => send('dl', { id, state, path: p, name: path.basename(p), received: item.getReceivedBytes(), total: item.getTotalBytes() });
+  info('progressing');
+  item.on('updated', (_, s) => info(s));
+  item.once('done', (_, s) => info(s));
+}
+
+app.on('web-contents-created', (_, wc) => {
+  wc.on('before-input-event', (e, i) => {
+    if (i.type !== 'keyDown' || (wc !== win?.webContents && wc.getType() !== 'webview')) return;
+    const k = i.key.toLowerCase();
+    const n = k === '+' || k === '=' ? 'plus' : k === '-' || k === '_' ? 'minus' : k;
+    const combo = [(i.control || i.meta) && 'ctrl', i.alt && 'alt', i.shift && n !== 'plus' && n !== 'minus' && 'shift', n].filter(Boolean).join('+');
+    const act = KEYS[combo] || (/^ctrl\+[1-9]$/.test(combo) ? 'tab-' + n : '');
+    if (act) { e.preventDefault(); send('action', act); }
+  });
+
+  if (wc.getType() !== 'webview') return;
+
+  // Enlaces que abren ventana nueva (target=_blank, window.open) → pestaña nueva
+  wc.setWindowOpenHandler(({ url }) => {
+    if (url && url !== 'about:blank') send('action', 'new-tab', url);
+    return { action: 'deny' };
+  });
+
+  // Menú contextual del botón derecho dentro de las páginas
+  wc.on('context-menu', (_, p) => {
+    const m = [];
+    if (p.linkURL) m.push(
+      { label: 'Abrir enlace en pestaña nueva', click: () => send('action', 'new-tab', p.linkURL) },
+      { label: 'Copiar dirección del enlace', click: () => clipboard.writeText(p.linkURL) },
+      { type: 'separator' });
+    if (p.mediaType === 'image') m.push(
+      { label: 'Abrir imagen en pestaña nueva', click: () => send('action', 'new-tab', p.srcURL) },
+      { label: 'Guardar imagen', click: () => wc.downloadURL(p.srcURL) },
+      { label: 'Copiar imagen', click: () => wc.copyImageAt(p.x, p.y) },
+      { type: 'separator' });
+    if (p.isEditable) m.push(
+      { role: 'cut', label: 'Cortar' }, { role: 'copy', label: 'Copiar' }, { role: 'paste', label: 'Pegar' }, { type: 'separator' });
+    else if (p.selectionText) m.push(
+      { role: 'copy', label: 'Copiar' },
+      { label: `Buscar «${p.selectionText.slice(0, 24)}»`, click: () => send('action', 'new-tab', 'search:' + p.selectionText) },
+      { type: 'separator' });
+    m.push(
+      { label: 'Atrás', enabled: nav(wc).canGoBack(), click: () => nav(wc).goBack() },
+      { label: 'Adelante', enabled: nav(wc).canGoForward(), click: () => nav(wc).goForward() },
+      { label: 'Recargar', click: () => wc.reload() },
+      { type: 'separator' },
+      { label: 'Inspeccionar elemento', click: () => wc.inspectElement(p.x, p.y) });
+    Menu.buildFromTemplate(m).popup({ window: win });
+  });
+});
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1360, height: 860, minWidth: 760, minHeight: 500, show: false, autoHideMenuBar: true,
+    backgroundColor: '#081017', title: 'Aurora',
+    webPreferences: { nodeIntegration: true, contextIsolation: false, webviewTag: true }
+  });
+  win.loadFile('index.html');
+  win.once('ready-to-show', () => win.show());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', e => e.preventDefault());
+  // Las páginas web nunca reciben acceso a Node
+  win.webContents.on('will-attach-webview', (_, prefs) => {
+    delete prefs.preload;
+    prefs.nodeIntegration = false;
+    prefs.contextIsolation = true;
+  });
+}
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(process.platform === 'darwin'
+    ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
+
+  ws = session.fromPartition('persist:web'); // sesión de las páginas (cookies, caché…)
+  ws.setUserAgent(ws.getUserAgent().replace(/\s(Electron|aurora-browser|Aurora)\/\S+/g, ''));
+  ws.setPermissionRequestHandler((_, perm, cb, d) => {
+    if (!ASK[perm]) return cb(perm !== 'openExternal');
+    const id = ++askId;
+    asks.set(id, cb);
+    let h = '';
+    try { h = new URL(d.requestingUrl).hostname; } catch {}
+    send('perm', id, h, ASK[perm]);
+  });
+  ws.on('will-download', (_, item) => track(item));
+
+  createWindow();
+  app.on('activate', () => !BrowserWindow.getAllWindows().length && createWindow());
+});
+
+ipcMain.on('perm-reply', (_, id, ok) => { asks.get(id)?.(ok); asks.delete(id); });
+ipcMain.on('dl-cancel', (_, id) => dls.get(id)?.cancel());
+ipcMain.on('copy', (_, t) => clipboard.writeText(String(t)));
+ipcMain.on('fullscreen', () => win && win.setFullScreen(!win.isFullScreen()));
+ipcMain.on('theme', (_, t) => { nativeTheme.themeSource = t === 'auto' ? 'system' : t; });
+ipcMain.on('clear-data', async () => { await ws.clearStorageData(); await ws.clearCache(); });
+app.on('window-all-closed', () => process.platform !== 'darwin' && app.quit());
