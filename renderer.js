@@ -30,7 +30,8 @@ const icons = () => document.querySelectorAll('[data-i]').forEach(e => { e.inner
 const ENG = { Google: 'https://www.google.com/search?q=', DuckDuckGo: 'https://duckduckgo.com/?q=', Bing: 'https://www.bing.com/search?q=', Brave: 'https://search.brave.com/search?q=' };
 const COLORS = ['#35e0b0', '#8b7bff', '#4cc9ff', '#ff6fa5', '#ffb84d', '#ff7a45'];
 const SITES = [['Google', 'https://www.google.com'], ['YouTube', 'https://www.youtube.com'], ['Wikipedia', 'https://es.wikipedia.org'], ['GitHub', 'https://github.com'], ['Reddit', 'https://www.reddit.com'], ['Twitch', 'https://www.twitch.tv'], ['Spotify', 'https://open.spotify.com'], ['Mapas', 'https://www.openstreetmap.org']];
-let S = { theme: 'dark', accent: COLORS[0], engine: 'Google', bar: true, anim: true, ...load('settings', {}) };
+let S = { theme: 'dark', accent: COLORS[0], engine: 'Google', bar: true, anim: true, block: true, ...load('settings', {}) };
+const warm = u => { if (/^https?:/.test(u || '')) ipcRenderer.send('preconnect', u); };
 let bms = load('bookmarks', SITES.map(([title, url]) => ({ title, url })));
 let hist = load('history', []);
 let downloads = [], tabs = [], active = null, closed = [], panelName = '', sel = -1, sugs = [], dragT = null;
@@ -57,7 +58,7 @@ function theme() {
   document.body.classList.toggle('nobar', !S.bar);
   ipcRenderer.send('theme', S.theme);
 }
-const saveS = () => { put('settings', S); theme(); renderBar(); if (panelName === 'settings') renderPanel(); };
+const saveS = () => { put('settings', S); ipcRenderer.send('block', S.block); theme(); renderBar(); if (panelName === 'settings') renderPanel(); };
 
 function toast(msg, ...btns) {
   const t = document.createElement('div');
@@ -81,7 +82,7 @@ const cycle = d => activate(tabs[(tabs.indexOf(active) + d + tabs.length) % tabs
 const can = (t, f) => t.ready && safe(() => t.wv[f](), false);
 
 function newTab(url, go = true) {
-  const t = { url: '', title: '', fav: '', home: true, loading: false, muted: false, audible: false, zoom: 1, dark: false, ready: false, err: null, wv: null, pending: null, key: null, el: document.createElement('div') };
+  const t = { url: '', title: '', fav: '', home: true, loading: false, muted: false, audible: false, zoom: 1, seen: Date.now(), dark: false, ready: false, err: null, wv: null, pending: null, key: null, el: document.createElement('div') };
   t.el.className = 'tab enter';
   t.el.draggable = true;
   t.el.innerHTML = `<span class="ico"><i class="g">${svg('globe')}</i><img hidden><i class="sp"></i></span><span class="ttl"></span><button class="snd" hidden></button><button class="x" title="Cerrar pestaña">${svg('x')}</button>`;
@@ -118,7 +119,7 @@ function newTab(url, go = true) {
 
 function activate(t) {
   if (!t) return;
-  if (active && active !== t) closeFind();
+  if (active && active !== t) { closeFind(); active.seen = Date.now(); }
   active = t;
   if (t.pending) { const u = t.pending; t.pending = null; return navigate(t, u); }
   tabs.forEach(x => { x.el.classList.toggle('active', x === t); x.wv?.classList.toggle('on', x === t && !x.home); });
@@ -133,7 +134,7 @@ function activate(t) {
 }
 
 function navigate(t, url) {
-  t.home = false; t.err = null; t.url = url; t.title = host(url);
+  t.home = false; t.err = null; t.url = url; t.title = host(url); t.el.classList.remove('zz');
   if (!t.wv) attach(t, url);
   else if (t.ready) Promise.resolve(safe(() => t.wv.loadURL(url))).catch(() => {});
   else t.wv.src = url;
@@ -224,11 +225,11 @@ function progress(on) {
   clearInterval(pt);
   const b = $('#bar');
   if (on) {
-    pw = 12; b.style.opacity = 1; b.style.width = pw + '%';
+    pw = 12; b.classList.add('run'); b.style.opacity = 1; b.style.width = pw + '%';
     pt = setInterval(() => { pw += (92 - pw) * .07; b.style.width = pw + '%'; }, 180);
   } else {
     b.style.width = '100%';
-    setTimeout(() => { if (!pon) { b.style.opacity = 0; setTimeout(() => { if (!pon) b.style.width = '0'; }, 350); } }, 250);
+    setTimeout(() => { if (!pon) { b.style.opacity = 0; setTimeout(() => { if (!pon) { b.style.width = '0'; b.classList.remove('run'); } }, 350); } }, 250);
   }
 }
 
@@ -326,6 +327,7 @@ function suggest() {
     { u: toURL(q), t: /\s/.test(q) || !/\./.test(q) ? `Buscar «${q}»` : q, ic: 'search' },
     ...m.map(x => ({ u: x.url, t: x.title || x.url, s: host(x.url), ic: bms.includes(x) ? 'star' : 'clock' }))
   ];
+  if (sugs[1]) warm(sugs[1].u);
   box.innerHTML = sugs.map((s, i) => `<div class="si" data-ix="${i}">${svg(s.ic)}<b>${esc(s.t)}</b><small>${esc(s.s || '')}</small></div>`).join('');
   box.classList.add('on');
 }
@@ -380,6 +382,7 @@ function settingsHTML() {
 <h4>Color de acento</h4><div class="sw" data-k="accent">${COLORS.map(c => `<button data-v="${c}" class="${S.accent === c ? 'on' : ''}" style="color:${c};background:${c}" title="${c}"></button>`).join('')}</div>
 <h4>Buscador</h4>${seg('engine', Object.keys(ENG).map(k => [k, k]))}
 <h4>Interfaz</h4>${tg('bar', 'Barra de marcadores')}${tg('anim', 'Animaciones')}
+<h4>Velocidad</h4>${tg('block', 'Bloquear anuncios y rastreadores')}
 <h4>Privacidad</h4><div class="setb"><button class="btn ghost" data-do="clear-hist">Borrar historial</button><button class="btn ghost" data-do="clear-data">Borrar cookies y caché</button></div></div>`;
 }
 
@@ -502,9 +505,25 @@ ipcRenderer.on('dl', (_, d) => {
   if (panelName === 'downloads' && $('#panel').classList.contains('open')) renderPanel();
 });
 
+// ───────── Pestañas dormidas: liberan memoria si llevan 10 min sin usarse ─────────
+setInterval(() => {
+  const now = Date.now();
+  tabs.forEach(t => {
+    if (t === active || !t.wv || t.home || t.audible || t.loading || !/^https?:/.test(t.url) || now - t.seen < 600000) return;
+    t.pending = t.url; t.wv.remove(); t.wv = null; t.ready = false; t.key = null; t.err = null;
+    t.el.classList.add('zz');
+    paint(t);
+  });
+}, 60000);
+const hover = e => { const el = e.target.closest('[data-u]'); if (el) warm(el.dataset.u); };
+$('#tiles').addEventListener('mouseover', hover);
+$('#bmbar').addEventListener('mouseover', hover);
+
 // ───────── Arranque ─────────
 icons();
 theme();
+ipcRenderer.send('block', S.block);
+warm(ENG[S.engine]);
 renderBar();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
 const ses = load('session', null);

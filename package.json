@@ -61,6 +61,11 @@
     },
     "portable": {
       "artifactName": "Aurora-Portable-${version}.${ext}"
-    }
+    },
+    "electronLanguages": [
+      "es",
+      "es-419",
+      "en-US"
+    ]
   }
 }

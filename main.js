@@ -2,6 +2,10 @@ const { app, BrowserWindow, Menu, ipcMain, session, clipboard, nativeTheme } = r
 const path = require('path');
 const fs = require('fs');
 
+// Rendimiento: pintar con la GPU y sin copias intermedias
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-zero-copy');
+
 let win, ws;
 const send = (...a) => win && !win.isDestroyed() && win.webContents.send(...a);
 const nav = wc => wc.navigationHistory || wc; // compatible con versiones nuevas y antiguas de Electron
@@ -18,6 +22,17 @@ const ASK = {
   media: 'usar tu cámara o micrófono', geolocation: 'saber tu ubicación', notifications: 'enviarte notificaciones',
   'clipboard-read': 'leer tu portapapeles', 'display-capture': 'compartir tu pantalla', midi: 'usar dispositivos MIDI'
 };
+// Anuncios y rastreadores: no se descargan (páginas más rápidas y ligeras). Se puede desactivar en Ajustes.
+const TRACKERS = ['doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'google-analytics.com', 'adservice.google.com',
+  'adnxs.com', 'adsrvr.org', 'criteo.com', 'criteo.net', 'taboola.com', 'outbrain.com', 'scorecardresearch.com', 'quantserve.com',
+  'quantcount.com', 'amazon-adsystem.com', 'rubiconproject.com', 'pubmatic.com', 'openx.net', 'casalemedia.com', 'moatads.com',
+  'adform.net', 'smartadserver.com', '2mdn.net', 'advertising.com', 'adsafeprotected.com', 'serving-sys.com', 'bidswitch.net',
+  'contextweb.com', 'lijit.com', 'sharethrough.com', 'teads.tv', 'media.net', 'yieldmo.com', 'triplelift.com', '33across.com',
+  'indexww.com', 'spotxchange.com', 'tapad.com', 'krxd.net', 'bluekai.com', 'demdex.net', 'exelator.com', 'rlcdn.com', 'agkn.com',
+  'mathtag.com', 'adsymptotic.com', 'liadm.com', 'hotjar.com', 'mouseflow.com', 'crazyegg.com', 'fullstory.com', 'clarity.ms',
+  'ads-twitter.com', 'analytics.tiktok.com', 'bat.bing.com', 'px.ads.linkedin.com', 'ads.linkedin.com'];
+let blockOn = true;
+const warmed = new Map();
 const asks = new Map(), dls = new Map();
 let askId = 0;
 
@@ -95,6 +110,7 @@ function createWindow() {
     delete prefs.preload;
     prefs.nodeIntegration = false;
     prefs.contextIsolation = true;
+    prefs.v8CacheOptions = 'bypassHeatCheck'; // guarda el código JS compilado ya en la primera visita
   });
 }
 
@@ -113,11 +129,23 @@ app.whenReady().then(() => {
     send('perm', id, h, ASK[perm]);
   });
   ws.on('will-download', (_, item) => track(item));
+  ws.webRequest.onBeforeRequest({ urls: TRACKERS.map(d => `*://*.${d}/*`) }, (d, cb) => cb({ cancel: blockOn && d.resourceType !== 'mainFrame' }));
 
   createWindow();
   app.on('activate', () => !BrowserWindow.getAllWindows().length && createWindow());
 });
 
+ipcMain.on('block', (_, on) => { blockOn = !!on; });
+// Preconexión: abre DNS + TCP + TLS antes de que el usuario pulse Enter
+ipcMain.on('preconnect', (_, u) => {
+  try {
+    const x = new URL(String(u));
+    if (!/^https?:$/.test(x.protocol) || Date.now() - (warmed.get(x.origin) || 0) < 15000) return;
+    if (warmed.size > 200) warmed.clear();
+    warmed.set(x.origin, Date.now());
+    ws?.preconnect({ url: x.origin, numSockets: 2 });
+  } catch {}
+});
 ipcMain.on('perm-reply', (_, id, ok) => { asks.get(id)?.(ok); asks.delete(id); });
 ipcMain.on('dl-cancel', (_, id) => dls.get(id)?.cancel());
 ipcMain.on('copy', (_, t) => clipboard.writeText(String(t)));

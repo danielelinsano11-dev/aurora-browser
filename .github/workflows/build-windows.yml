@@ -3,17 +3,35 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
+permissions:
+  contents: read
+  actions: read
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+          cache: npm
+      - run: npm ci
       - run: npm run build:win
+      - name: Descargar la version anterior (solo para comparar y probar la actualizacion)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 50119792582 -R ${{ github.repository }} --name Aurora-Windows --dir baseline
+      - name: Probar el instalador en Windows
+        shell: pwsh
+        run: |
+          $old = Get-ChildItem baseline -Recurse -Filter 'Aurora-1.0.0-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          $oldPath = if ($old) { $old.FullName } else { '' }
+          ./.github/scripts/test-installer.ps1 -Installer (Resolve-Path dist/Aurora-1.0.0-x64.exe).Path -Baseline $oldPath
       - uses: actions/upload-artifact@v4
         with:
           name: Aurora-Windows
           path: dist/*.exe
+          compression-level: 0
+          if-no-files-found: error
