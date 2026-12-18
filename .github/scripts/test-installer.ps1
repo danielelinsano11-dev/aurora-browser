@@ -47,13 +47,14 @@ function Assert-NoShell([int]$installerPid, [string]$label) {
 function Measure-Launch {
   Stop-Aurora
   $sw = [Diagnostics.Stopwatch]::StartNew()
-  $p = Start-Process -FilePath $exe -PassThru
+  $p = Start-Process -FilePath $exe -ArgumentList '--disable-features=CalculateNativeWinOcclusion','--disable-backgrounding-occluded-windows' -PassThru
+  $dash = [string][char]0x2014
   while ($sw.Elapsed.TotalSeconds -lt 60) {
     $p.Refresh()
-    if ($p.MainWindowHandle -ne 0) { return [int]$sw.ElapsedMilliseconds }
+    if ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle.Contains($dash)) { return [int]$sw.ElapsedMilliseconds }
     Start-Sleep -Milliseconds 20
   }
-  throw 'Aurora no abrio ninguna ventana en 60 s'
+  throw 'La interfaz de Aurora no estuvo lista en 60 s'
 }
 
 function Get-CpuSeconds {
@@ -112,10 +113,10 @@ $o = if ($old) { $old } else { [pscustomobject]@{ Install = 'n/d'; Bench = [pscu
 $md = @(
   '### Aurora en Windows: antes y despues', '',
   '| Medida | Version anterior | Nueva |', '|---|---|---|',
-  "| Arranque hasta ver la ventana (mediana de 3) | $($o.Bench.Ms) ms | $($new.Bench.Ms) ms |",
+  "| Arranque hasta tener la interfaz lista (mediana de 3) | $($o.Bench.Ms) ms | $($new.Bench.Ms) ms |",
   "| CPU en reposo en la pagina de inicio (10 s) | $($o.Bench.Cpu) s | $($new.Bench.Cpu) s |",
   "| Tamano del instalador | $($o.Mb) MB | $($new.Mb) MB |",
-  "| Instalacion silenciosa | $($o.Install) s | $($new.Install) s |", '',
+  '',
   'Pruebas: instalar, actualizar encima de la version anterior con la app abierta, reinstalar con la app abierta y desinstalar con la app abierta. Todas OK, sin lanzar cmd ni PowerShell.',
   '', '_Nota: el equipo de GitHub no tiene tarjeta grafica, asi que el consumo de CPU esta exagerado frente a un PC real._'
 )
