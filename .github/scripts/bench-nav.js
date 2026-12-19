@@ -26,6 +26,8 @@ const median = a => { const s = a.filter(x => x >= 0).sort((x, y) => x - y); ret
   res.diag = await win.evaluate(() => ({ vis: document.visibilityState, focus: document.hasFocus(), noanim: document.body.classList.contains('noanim'), home: document.querySelector('#home').className, tw: document.querySelector('#twt') ? document.querySelector('#twt').textContent : null }));
   log('diag', JSON.stringify(res.diag));
   if (await win.$('#twt')) {
+    await win.evaluate(() => document.querySelector('#newtab').click());   // la app restaura la sesion anterior: abrir la portada
+    await win.waitForSelector('#home.on');
     const seen = []; let shotDone = false, still = 0;
     for (let t = 0; t < 150; t++) {            // 15 s a 100 ms
       const txt = await win.evaluate(() => document.querySelector('#twt').textContent);
