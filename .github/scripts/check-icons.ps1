@@ -57,12 +57,11 @@ if (Test-Path $exe) {
   if ($un) { Save-Icon $un.FullName 32 'icono-desinstalador-32.png'; Start-Process $un.FullName -ArgumentList '/S', "_?=$dir" -Wait }
 } else { Write-Host '::warning::No se instalo el ejecutable' }
 
-# 3) asistente de instalacion: capturas de las primeras paginas, y se cierra sin instalar
+# 3) asistente de instalacion: capturas de las paginas, hasta la final (no se pulsa "Terminar", asi no se abre la app)
 $w = Start-Process -FilePath $Installer -PassThru
 Start-Sleep -Seconds 8
 Shot-Screen 'instalador-1.png'
-[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-Start-Sleep -Seconds 2
-Shot-Screen 'instalador-2.png'
+[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')   # "Instalar"
+Start-Sleep -Seconds 25
+Shot-Screen 'instalador-3-final.png'
 try { $w.Kill() } catch {}
-Get-Process -Name 'Aurora*' -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq $w.Id } | Stop-Process -Force -ErrorAction SilentlyContinue
