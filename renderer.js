@@ -235,6 +235,7 @@ function newTab(url, go = true) {
   t.el.addEventListener('animationend', () => t.el.classList.remove('enter'), { once: true });
   $('#tabs').append(t.el);
   tabs.push(t);
+  fitTabs();
   // Las pestañas con URL se cargan al activarse (las demás quedan "dormidas")
   if (url) { const u = toURL(url); t.home = false; t.title = host(u); t.pending = u; }
   go ? activate(t) : paint(t);
@@ -296,7 +297,7 @@ function attach(t, url) {
   $('#views').append(w);
 }
 
-const fitTabs = () => { const u = tabs.find(t => !t.pinned); if (u) $('#tabs').classList.toggle('narrow', u.el.offsetWidth < 118); };
+const fitTabs = () => { const el = $('#tabs'), u = tabs.find(t => !t.pinned); el.style.setProperty('--n', tabs.length); if (u) el.classList.toggle('narrow', u.el.offsetWidth < 118); };
 new ResizeObserver(fitTabs).observe($('#tabs'));
 function paint(t) {
   const e = t.el, img = $('img', e), s = $('.snd', e);
@@ -338,6 +339,7 @@ function closeTab(t) {
   const u = t.pending || (!t.home && t.url);
   if (u) closed.push(u);
   tabs.splice(i, 1);
+  fitTabs();
   t.el.classList.add('closing');
   setTimeout(() => { t.el.remove(); fitTabs(); }, 270);
   t.wv?.remove();
