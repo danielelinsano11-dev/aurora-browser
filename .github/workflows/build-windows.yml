@@ -38,6 +38,18 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: ./.github/scripts/check-icons.ps1 -Installer (Resolve-Path dist/Aurora-1.0.0-x64.exe).Path
+      - name: Comprobar el video en la app instalada
+        continue-on-error: true
+        shell: pwsh
+        env:
+          PW_MODULE: ${{ runner.temp }}\pw\node_modules\playwright-core
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'aurora-video\app'
+          $p = Start-Process -FilePath (Resolve-Path dist/Aurora-1.0.0-x64.exe).Path -ArgumentList '/S', "/D=$dir" -PassThru
+          if (-not $p.WaitForExit(180000)) { try { $p.Kill() } catch {}; throw 'El instalador no termino' }
+          Get-ChildItem (Join-Path $dir 'resources\media') | ForEach-Object { Write-Host "instalado: resources\media\$($_.Name) ($([math]::Round($_.Length/1MB,1)) MB)" }
+          node ./.github/scripts/check-video.js (Join-Path $dir 'Aurora Browser.exe') (Join-Path $env:GITHUB_WORKSPACE 'shots')
+          if ($LASTEXITCODE -ne 0) { throw "check-video salio con $LASTEXITCODE" }
       - uses: actions/upload-artifact@v4
         with:
           name: Aurora-Windows

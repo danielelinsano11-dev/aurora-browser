@@ -14,7 +14,7 @@ const dump = (name, buf) => {
 };
 
 (async () => {
-  const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<title>Página de prueba</title><body style="font:20px sans-serif;padding:40px"><h1>Hola</h1><p>Contenido de una página web normal.</p>'); });
+  const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end('<title>Página de prueba</title><body style="font:20px sans-serif;padding:40px"><h1>Hola</h1><p>Contenido de una página web normal.</p>'); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const port = srv.address().port;
   const exe = require(path.join(process.cwd(), 'node_modules', 'electron'));
@@ -81,7 +81,10 @@ const dump = (name, buf) => {
   await scenario('9-nieve-con-video', { theme: 'snow', bg: 'video', tstyle: 'cards', dim: 45 }, async () => { await win.waitForTimeout(2500); });
   await scenario('10-video-ajustes', { theme: 'video', bg: 'video' }, async () => {
     await win.evaluate(() => openPanel('settings')); await win.waitForTimeout(2000);
-    await win.evaluate(() => { document.querySelector('#plist').scrollTop = 900; }); await win.waitForTimeout(300);
+  });
+  await scenario('11-video-sin-animaciones', { theme: 'video', bg: 'video', anim: false }, async () => {
+    await win.waitForTimeout(1500);
+    console.log('VIDEO-SIN-ANIM ' + JSON.stringify(await vinfo()));
   });
   console.log('ERRORS ' + JSON.stringify(errs));
   await app.close().catch(() => {});
