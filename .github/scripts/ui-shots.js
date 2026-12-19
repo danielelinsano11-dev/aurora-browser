@@ -62,6 +62,27 @@ const dump = (name, buf) => {
   await scenario('5-noche-aurora', { theme: 'night', bg: 'aurora', font: 'modern', accent: '#ff6fa5', dens: '0', btns: false, hs: '1.3', phrases: 'Hola, Daniel\nQue tengas un gran dia' });
   await scenario('6-imagen', { theme: 'forest', bg: 'image', dim: 35, __img: 1, hello: true, date: false, tiles: false });
 
+  // 7) estilo Video: comprobar que se reproduce, medir CPU, y mirarlo con una web abierta
+  const cpu = async ms => { await app.evaluate(({ app }) => app.getAppMetrics()); await win.waitForTimeout(ms); return app.evaluate(({ app }) => Math.round(app.getAppMetrics().reduce((a, m) => a + (m.cpu.percentCPUUsage || 0), 0) * 10) / 10); };
+  const vinfo = () => win.evaluate(() => { const v = document.querySelector('#bgv'); return v ? { paused: v.paused, t: Math.round(v.currentTime * 100) / 100, ready: v.readyState, w: v.videoWidth, err: v.error && v.error.code } : null; });
+  await scenario('0-sin-video-cpu', {}, async () => { console.log('CPU-SIN-VIDEO ' + await cpu(4000) + '%'); });
+  await scenario('7-video', { theme: 'video', bg: 'video', name: 'Daniel' }, async () => {
+    await win.waitForTimeout(2500);
+    const a = await vinfo(); await win.waitForTimeout(1500); const b = await vinfo();
+    console.log('VIDEO ' + JSON.stringify({ a, b, avanza: !!(a && b && b.t > a.t) }));
+    console.log('CPU-CON-VIDEO ' + await cpu(4000) + '%');
+  });
+  await scenario('8-video-con-web', { theme: 'video', bg: 'video' }, async () => {
+    await win.fill('#url', `127.0.0.1:${port}`); await win.press('#url', 'Enter', { noWaitAfter: true });
+    await win.waitForTimeout(2500);
+    console.log('VIDEO-CON-WEB ' + JSON.stringify(await vinfo()));
+    console.log('CPU-VIDEO-PAUSADO ' + await cpu(4000) + '%');
+  });
+  await scenario('9-nieve-con-video', { theme: 'snow', bg: 'video', tstyle: 'cards', dim: 45 }, async () => { await win.waitForTimeout(2500); });
+  await scenario('10-video-ajustes', { theme: 'video', bg: 'video' }, async () => {
+    await win.evaluate(() => openPanel('settings')); await win.waitForTimeout(2000);
+    await win.evaluate(() => { document.querySelector('#plist').scrollTop = 900; }); await win.waitForTimeout(300);
+  });
   console.log('ERRORS ' + JSON.stringify(errs));
   await app.close().catch(() => {});
   srv.close();

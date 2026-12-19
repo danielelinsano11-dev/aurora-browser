@@ -72,6 +72,12 @@
       "es",
       "es-419",
       "en-US"
+    ],
+    "extraResources": [
+      {
+        "from": "media",
+        "to": "media"
+      }
     ]
   }
 }

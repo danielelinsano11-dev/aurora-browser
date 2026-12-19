@@ -32,7 +32,8 @@ const COLORS = ['#35e0b0', '#8b7bff', '#4cc9ff', '#ff6fa5', '#ffb84d', '#ff7a45'
 const SITES = [['Google', 'https://www.google.com'], ['YouTube', 'https://www.youtube.com'], ['Wikipedia', 'https://es.wikipedia.org'], ['GitHub', 'https://github.com'], ['Reddit', 'https://www.reddit.com'], ['Twitch', 'https://www.twitch.tv'], ['Spotify', 'https://open.spotify.com'], ['Mapas', 'https://www.openstreetmap.org']];
 // Paletas: [id, nombre, fondo, panel, oscura]
 const PALS = [['carbon', 'Carbón', '#0e0e0f', '#1a1a1c', 1], ['night', 'Medianoche', '#0a0d14', '#151a27', 1], ['forest', 'Bosque', '#0b110e', '#16201b', 1], ['aurora', 'Aurora', '#081017', '#11202c', 1],
-  ['snow', 'Nieve', '#f7f7f5', '#ffffff', 0], ['paper', 'Papel', '#f4efe4', '#fbf8f1', 0], ['ice', 'Hielo', '#eef3f6', '#ffffff', 0]];
+  ['snow', 'Nieve', '#f7f7f5', '#ffffff', 0], ['paper', 'Papel', '#f4efe4', '#fbf8f1', 0], ['ice', 'Hielo', '#eef3f6', '#ffffff', 0],
+  ['video', 'Vídeo', 'radial-gradient(circle at 64% 36%,#bfe0ff 0,#2a5b9c 14%,#070b17 52%)', '#ffffff30', 1]];
 const FONTS = {
   system: '"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif',
   modern: '"Bahnschrift","Segoe UI Variable Text","Segoe UI",sans-serif',
@@ -59,6 +60,25 @@ function toURL(s) {
 }
 
 let homeImg = load('homebg', ''), appliedBg = null;
+// Fondo de vídeo (opcional). Solo se crea y se carga si lo eliges, y solo se reproduce mientras se ve la portada.
+const MEDIA = location.pathname.includes('app.asar') ? '../media/' : 'media/';
+let vEl = null;
+function vidSync() {
+  if (S.bg !== 'video') { if (vEl) { vEl.pause(); vEl.removeAttribute('src'); vEl.load(); vEl.remove(); vEl = null; } return; }
+  if (!vEl) {
+    vEl = document.createElement('video');
+    vEl.id = 'bgv'; vEl.muted = true; vEl.loop = true; vEl.playsInline = true; vEl.disablePictureInPicture = true; vEl.preload = 'auto';
+    vEl.setAttribute('aria-hidden', 'true'); vEl.poster = new URL(MEDIA + 'fondo.jpg', location.href).href;
+    document.body.prepend(vEl);
+  }
+  const visible = $('#home').classList.contains('on') && !document.hidden;
+  if (visible && S.anim) {
+    if (!vEl.getAttribute('src')) vEl.src = new URL(MEDIA + 'fondo.mp4', location.href).href;
+    vEl.play().catch(() => {});
+  } else vEl.pause();
+}
+new MutationObserver(vidSync).observe($('#home'), { attributes: true, attributeFilter: ['class'] });
+document.addEventListener('visibilitychange', vidSync);
 function theme() {
   if (S.theme === 'dark') S.theme = 'carbon'; else if (S.theme === 'light') S.theme = 'snow';
   const sysDark = matchMedia('(prefers-color-scheme: dark)').matches;
@@ -82,10 +102,12 @@ function theme() {
   b.toggle('nobtns', !S.btns);
   b.toggle('nophr', !S.phr);
   b.toggle('tiles-cards', S.tstyle === 'cards');
+  b.toggle('vid', S.bg === 'video');
   ['line', 'pill', 'classic'].forEach(k => b.toggle('tabs-' + k, S.tabs === k));
   const h = $('#home'), want = S.bg === 'image' && homeImg ? `url("${homeImg}")` : '';
   h.dataset.bg = S.bg === 'image' && !homeImg ? 'plain' : S.bg;
   if (appliedBg !== want) { appliedBg = want; h.style.backgroundImage = want; }
+  vidSync();
   ipcRenderer.send('theme', S.theme === 'auto' ? 'auto' : dark ? 'dark' : 'light');
 }
 const saveS = () => {
@@ -421,8 +443,9 @@ function settingsHTML() {
   const pal = `<div class="pal" data-k="theme"><button data-v="auto" class="${S.theme === 'auto' ? 'on' : ''}"><i style="--b:linear-gradient(90deg,#0e0e0f 50%,#f7f7f5 50%);--p:linear-gradient(90deg,#1a1a1c 50%,#fff 50%)"></i>Auto</button>${PALS.map(([id, l, b, p]) => `<button data-v="${id}" class="${S.theme === id ? 'on' : ''}"><i style="--b:${b};--p:${p}"></i>${l}</button>`).join('')}</div>`;
   const custom = S.accent !== 'mono' && !COLORS.includes(S.accent);
   const sw = `<div class="sw" data-k="accent"><button data-v="mono" class="mono ${S.accent === 'mono' ? 'on' : ''}" title="Monocromo"></button>${COLORS.map(c => `<button data-v="${c}" class="${S.accent === c ? 'on' : ''}" style="color:${c};background:${c}" title="${c}"></button>`).join('')}<label class="${custom ? 'on' : ''}" title="Color propio"><input type="color" data-k="accent" value="${custom ? S.accent : '#35e0b0'}"></label></div>`;
-  const img = S.bg === 'image' ? `<div class="setb row"><button class="btn ghost" data-do="pick-bg">${homeImg ? 'Cambiar imagen' : 'Elegir imagen'}</button>${homeImg ? '<button class="btn ghost" data-do="clear-bg">Quitar</button>' : ''}</div>
-<h5>Atenuar imagen</h5><div class="rng"><input type="range" min="0" max="90" step="5" data-k="dim" value="${S.dim}"><span id="dimv">${S.dim}%</span></div>` : '';
+  const dimUi = `<h5>Oscurecer el fondo</h5><div class="rng"><input type="range" min="0" max="90" step="5" data-k="dim" value="${S.dim}"><span id="dimv">${S.dim}%</span></div>`;
+  const img = S.bg === 'image' ? `<div class="setb row"><button class="btn ghost" data-do="pick-bg">${homeImg ? 'Cambiar imagen' : 'Elegir imagen'}</button>${homeImg ? '<button class="btn ghost" data-do="clear-bg">Quitar</button>' : ''}</div>` + dimUi
+    : S.bg === 'video' ? dimUi + (S.anim ? '' : '<p class="note">Con las animaciones desactivadas solo se ve una imagen fija del vídeo.</p>') : '';
   return `<div class="set"><h4>Aspecto</h4>
 <h5>Paleta</h5>${pal}
 <h5>Color de acento</h5>${sw}
@@ -434,7 +457,7 @@ function settingsHTML() {
 <h5>Estilo de pestañas</h5>${seg('tabs', [['line', 'Línea'], ['pill', 'Píldora'], ['classic', 'Clásica']])}
 ${tg('bar', 'Barra de marcadores')}${tg('btns', 'Botones de descargas e historial')}
 <h4>Portada</h4>
-<h5>Fondo</h5>${seg('bg', [['plain', 'Liso'], ['gradient', 'Degradado'], ['grid', 'Puntos'], ['aurora', 'Aurora'], ['image', 'Imagen']])}${img}
+<h5>Fondo</h5>${seg('bg', [['plain', 'Liso'], ['gradient', 'Degradado'], ['grid', 'Puntos'], ['aurora', 'Aurora'], ['video', 'Vídeo'], ['image', 'Imagen']])}${img}
 <h5>Tu nombre</h5><input class="txt" type="text" data-k="name" maxlength="24" placeholder="Para saludarte por tu nombre" value="${esc(S.name)}" spellcheck="false">
 <h5>Tamaño del saludo</h5>${seg('hs', [['0.75', 'Pequeño'], ['1', 'Normal'], ['1.3', 'Grande']])}
 ${tg('hello', 'Saludo')}${tg('date', 'Fecha y hora')}${tg('phr', 'Frases animadas')}${tg('tiles', 'Accesos directos')}
@@ -504,7 +527,11 @@ function pickBg() {
 }
 $('#plist').onclick = e => {
   const g = e.target.closest('[data-k]'), v = e.target.closest('button[data-v]');
-  if (g && v) { S[g.dataset.k] = v.dataset.v; return saveS(); }
+  if (g && v) {
+    const k = g.dataset.k, nv = v.dataset.v;
+    if (k === 'theme') { if (nv === 'video') S.bg = 'video'; else if (S.theme === 'video' && S.bg === 'video') S.bg = 'plain'; }
+    S[k] = nv; return saveS();
+  }
   const d = e.target.closest('[data-do]');
   if (d) {
     const w = d.dataset.do;
