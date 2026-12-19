@@ -42,12 +42,12 @@ body.fs .chrome{display:none}
 .chrome{position:relative;z-index:20;flex:none;background:var(--bar)}
 .chrome::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line);pointer-events:none}
 #tabstrip{display:flex;align-items:flex-end;gap:2px;height:calc(var(--th) + 8px);padding:8px 0 0 8px;background:var(--strip);-webkit-app-region:drag}
-#tabs{display:flex;align-items:flex-end;min-width:0;-webkit-app-region:no-drag}
+#tabs{display:flex;flex:0 1 auto;align-items:flex-end;min-width:0;-webkit-app-region:no-drag}
 #newtab{align-self:center;margin:0 0 3px 4px;width:28px;height:28px;border-radius:50%;-webkit-app-region:no-drag}
 #wco{flex:none;width:max(0px,calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw)))}
 #dragfill{flex:1;min-width:24px;align-self:stretch}
 
-.tab{position:relative;flex:0 1 236px;min-width:44px;max-width:250px;height:var(--th);display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;color:var(--mut);container-type:inline-size;transition:color .15s,max-width .24s var(--ease),opacity .18s,transform .24s var(--ease),padding .24s var(--ease)}
+.tab{position:relative;flex:0 1 236px;min-width:44px;max-width:250px;height:var(--th);display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;color:var(--mut);transition:color .15s,max-width .24s var(--ease),opacity .18s,transform .24s var(--ease),padding .24s var(--ease)}
 .tab>*{position:relative}
 .tab.active{color:var(--fg);z-index:2}
 .tbg{position:absolute!important;inset:4px 1px 5px;border-radius:var(--r1);background:transparent;transition:background .15s,inset .15s;pointer-events:none}
@@ -56,7 +56,9 @@ body.fs .chrome{display:none}
 .tab.closing{overflow:hidden;max-width:0;min-width:0;padding:0;opacity:0;transform:translateY(6px) scale(.95)}
 .tab.drag{opacity:.4}
 @keyframes tabIn{from{max-width:0;opacity:0;transform:translateY(8px)}}
-@container (max-width:118px){.ttl{display:none}.tab:not(.active) .x{display:none}.tab{padding-left:10px}}
+#tabs.narrow .ttl{display:none}
+#tabs.narrow .tab:not(.active) .x{display:none}
+#tabs.narrow .tab{padding-left:10px}
 .tab.pin{flex:none;width:42px;min-width:42px;padding:0;justify-content:center}
 .tab.pin .ttl,.tab.pin .x,.tab.pin .snd{display:none}
 /* estilo "clásica" (por defecto): la pestaña activa se funde con la barra de herramientas */
@@ -272,9 +274,9 @@ body.vid #stage,body.vid #home{background:transparent}
 
 /* ───── Ajustes ───── */
 .set{padding-bottom:30px}
-.snav{position:sticky;top:-6px;z-index:2;display:flex;gap:6px;margin:-6px -10px 10px;padding:8px 10px;overflow-x:auto;background:linear-gradient(var(--panel) 75%,transparent)}
+.snav{position:sticky;top:-6px;z-index:2;display:flex;gap:4px;margin:-6px -10px 10px;padding:8px 10px;overflow-x:auto;background:linear-gradient(var(--panel) 75%,transparent)}
 .snav::-webkit-scrollbar{display:none}
-.snav button{flex:none;padding:5px 12px;border-radius:99px;background:var(--hov);color:var(--mut);font-size:12px;font-weight:500;transition:background .15s,color .15s}
+.snav button{flex:none;width:auto;padding:5px 10px;border-radius:99px;background:var(--hov);color:var(--mut);font-size:11.5px;font-weight:500;transition:background .15s,color .15s}
 .snav button:hover{color:var(--fg)}
 .snav button.on{background:var(--acc);color:var(--on)}
 .card{margin-bottom:12px;padding:6px 6px 10px;border-radius:var(--r3);background:var(--field);border:1px solid var(--line)}
@@ -338,7 +340,7 @@ textarea.txt{height:96px;resize:vertical;line-height:1.5}
 .zoomrow{display:flex;align-items:center;gap:11px;padding:4px 4px 4px 10px;border-radius:var(--r1)}
 .zoomrow>svg{width:16px;height:16px;color:var(--mut)}
 .zoomrow>span{flex:1}
-.zoomrow .ib{width:28px;height:28px}
+#menu .zoomrow .ib{width:28px;height:28px;padding:0;justify-content:center;gap:0}
 .zoomrow output{min-width:46px;text-align:center;color:var(--mut);font-variant-numeric:tabular-nums}
 #toasts{position:fixed;bottom:24px;left:50%;z-index:80;display:flex;flex-direction:column;align-items:center;gap:8px;transform:translateX(-50%);pointer-events:none}
 .toast{display:flex;align-items:center;gap:12px;padding:10px 16px 10px 14px;border-radius:calc(var(--rp)*1.1);border:1px solid var(--line);box-shadow:var(--sh);pointer-events:auto;animation:toastIn .34s var(--ease);transition:opacity .3s,transform .3s;background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}

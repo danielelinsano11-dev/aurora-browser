@@ -68,7 +68,7 @@ const dump = (name, buf) => {
     await win.evaluate(() => pinTab(tabs[1], true)); await win.waitForTimeout(500);
   });
   await scenario('8-sugerencias', { name: 'Daniel' }, async () => {
-    await win.click('#url'); await win.keyboard.type('git', { delay: 30 }); await win.waitForTimeout(600);
+    await win.click('#url'); await win.waitForTimeout(300); await win.keyboard.type('git', { delay: 30 }); await win.waitForTimeout(600);
   });
   await scenario('9-menu', { name: 'Daniel' }, async () => { await win.click('#menubtn'); await win.waitForTimeout(600); });
   await scenario('10-buscar', { name: 'Daniel' }, async () => {

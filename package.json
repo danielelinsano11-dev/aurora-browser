@@ -1,8 +1,8 @@
 {
   "name": "aurora-browser",
   "productName": "Aurora Browser",
-  "version": "1.0.0",
-  "description": "Aurora: navegador web basado en Chromium (Electron)",
+  "version": "2.0.0",
+  "description": "Aurora: el navegador rápido, minimalista y personalizable",
   "main": "main.js",
   "author": "Aurora",
   "license": "MIT",
@@ -25,6 +25,7 @@
       "index.html",
       "renderer.js",
       "style.css",
+      "assets/*",
       "package.json",
       "build/icon.png"
     ],
@@ -78,6 +79,7 @@
         "from": "media",
         "to": "media"
       }
-    ]
+    ],
+    "copyright": "Copyright © 2026 Aurora"
   }
 }

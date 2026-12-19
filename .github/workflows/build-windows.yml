@@ -33,11 +33,11 @@ jobs:
         run: |
           $old = Get-ChildItem baseline -Recurse -Filter 'Aurora-1.0.0-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
           $oldPath = if ($old) { $old.FullName } else { '' }
-          ./.github/scripts/test-installer.ps1 -Installer (Resolve-Path dist/Aurora-1.0.0-x64.exe).Path -Baseline $oldPath
+          ./.github/scripts/test-installer.ps1 -Installer (Resolve-Path dist/Aurora-*-x64.exe).Path -Baseline $oldPath
       - name: Revisar iconos y asistente del instalador
         continue-on-error: true
         shell: pwsh
-        run: ./.github/scripts/check-icons.ps1 -Installer (Resolve-Path dist/Aurora-1.0.0-x64.exe).Path
+        run: ./.github/scripts/check-icons.ps1 -Installer (Resolve-Path dist/Aurora-*-x64.exe).Path
       - name: Comprobar el video en la app instalada
         continue-on-error: true
         shell: pwsh
@@ -45,7 +45,7 @@ jobs:
           PW_MODULE: ${{ runner.temp }}\pw\node_modules\playwright-core
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'aurora-video\app'
-          $p = Start-Process -FilePath (Resolve-Path dist/Aurora-1.0.0-x64.exe).Path -ArgumentList '/S', "/D=$dir" -PassThru
+          $p = Start-Process -FilePath (Resolve-Path dist/Aurora-*-x64.exe).Path -ArgumentList '/S', "/D=$dir" -PassThru
           if (-not $p.WaitForExit(180000)) { try { $p.Kill() } catch {}; throw 'El instalador no termino' }
           Get-ChildItem (Join-Path $dir 'resources\media') | ForEach-Object { Write-Host "instalado: resources\media\$($_.Name) ($([math]::Round($_.Length/1MB,1)) MB)" }
           node ./.github/scripts/check-video.js (Join-Path $dir 'Aurora Browser.exe') (Join-Path $env:GITHUB_WORKSPACE 'shots')

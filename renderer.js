@@ -184,7 +184,7 @@ function pinTab(t, on) {
     tabs.splice(tabs.indexOf(t), 1); tabs.splice(n, 0, t);
     tabs.forEach(x => $('#tabs').append(x.el));
   }
-  paint(t); persist();
+  paint(t); persist(); requestAnimationFrame(fitTabs);
 }
 async function tabMenu(t) {
   const i = tabs.indexOf(t);
@@ -238,6 +238,7 @@ function newTab(url, go = true) {
   // Las pestañas con URL se cargan al activarse (las demás quedan "dormidas")
   if (url) { const u = toURL(url); t.home = false; t.title = host(u); t.pending = u; }
   go ? activate(t) : paint(t);
+  requestAnimationFrame(fitTabs);
   return t;
 }
 
@@ -295,6 +296,8 @@ function attach(t, url) {
   $('#views').append(w);
 }
 
+const fitTabs = () => { const u = tabs.find(t => !t.pinned); if (u) $('#tabs').classList.toggle('narrow', u.el.offsetWidth < 118); };
+new ResizeObserver(fitTabs).observe($('#tabs'));
 function paint(t) {
   const e = t.el, img = $('img', e), s = $('.snd', e);
   const name = t.home ? 'Nueva pestaña' : t.title || host(t.url) || 'Cargando…';
@@ -336,7 +339,7 @@ function closeTab(t) {
   if (u) closed.push(u);
   tabs.splice(i, 1);
   t.el.classList.add('closing');
-  setTimeout(() => t.el.remove(), 260);
+  setTimeout(() => { t.el.remove(); fitTabs(); }, 270);
   t.wv?.remove();
   if (t === active) activate(tabs[Math.min(i, tabs.length - 1)]);
   persist();
@@ -447,7 +450,7 @@ function go(u) { if (!u) return; urlEl.blur(); navigate(active, u); }
 const hl = (s, q) => { const i = q ? s.toLowerCase().indexOf(q.toLowerCase()) : -1; return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<em>' + esc(s.slice(i, i + q.length)) + '</em>' + esc(s.slice(i + q.length)); };
 function suggest() {
   const q = urlEl.value.trim(), box = $('#sug');
-  sel = -1;
+  sel = 0;
   if (!q) { box.classList.remove('on'); return; }
   const ql = q.toLowerCase(), seen = new Set();
   const m = [...bms, ...hist].filter(x => (x.title + ' ' + x.url).toLowerCase().includes(ql) && !seen.has(x.url) && seen.add(x.url)).slice(0, 6);
@@ -458,7 +461,7 @@ function suggest() {
   ];
   if (sugs[0].u.startsWith(ENG[S.engine])) warm(sugs[0].u);
   if (sugs[1]) warm(sugs[1].u);
-  const row = (s, i) => `<div class="si" data-ix="${i}"><span class="sic">${svg(s.ic)}</span><span class="st"><b>${s.hl ? hl(s.t, q) : esc(s.t)}</b><small>${esc(s.s || '')}</small></span><kbd>↵</kbd></div>`;
+  const row = (s, i) => `<div class="si${i === 0 ? ' sel' : ''}" data-ix="${i}"><span class="sic">${svg(s.ic)}</span><span class="st"><b>${s.hl ? hl(s.t, q) : esc(s.t)}</b><small>${esc(s.s || '')}</small></span><kbd>↵</kbd></div>`;
   box.innerHTML = row(sugs[0], 0) + (m.length ? '<div class="sh">Marcadores e historial</div>' : '') + sugs.slice(1).map((s, i) => row(s, i + 1)).join('');
   box.classList.add('on');
 }
@@ -471,7 +474,7 @@ urlEl.onkeydown = e => {
   else if (e.key === 'Escape') urlEl.blur();
   else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && open && n) {
     e.preventDefault();
-    sel = e.key === 'ArrowDown' ? (sel + 1 >= n ? -1 : sel + 1) : (sel - 1 < -1 ? n - 1 : sel - 1);
+    sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
     [...$('#sug').querySelectorAll('.si')].forEach((x, i) => x.classList.toggle('sel', i === sel));
   }
 };
@@ -537,7 +540,7 @@ function settingsHTML() {
   const img = S.bg === 'image' ? `<div class="setb row"><button class="btn ghost" data-do="pick-bg">${homeImg ? 'Cambiar imagen' : 'Elegir imagen'}</button>${homeImg ? '<button class="btn ghost" data-do="clear-bg">Quitar</button>' : ''}</div>` + dimUi
     : S.bg === 'video' ? dimUi + (S.anim ? '' : '<p class="note">Con las animaciones desactivadas solo se ve una imagen fija del vídeo.</p>') : '';
   const sec = (id, ic, t, body) => `<section class="card" id="s-${id}"><header>${svg(ic)}<h4>${t}</h4></header>${body}</section>`;
-  const nav = [['look', 'Aspecto'], ['bars', 'Barras'], ['home', 'Portada'], ['web', 'Navegador'], ['priv', 'Privacidad'], ['about', 'Acerca de']];
+  const nav = [['look', 'Aspecto'], ['bars', 'Barras'], ['home', 'Portada'], ['web', 'Web'], ['priv', 'Privacidad'], ['about', 'Acerca']];
   return `<div class="set"><nav class="snav">${nav.map(([k, l], i) => `<button data-sn="s-${k}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</nav>`
   + sec('look', 'brush', 'Aspecto', `<h5>Paleta</h5>${pal}
 <h5>Color de acento</h5>${sw}
