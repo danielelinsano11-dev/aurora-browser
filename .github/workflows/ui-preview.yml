@@ -1,0 +1,24 @@
+name: Vista previa del aspecto
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Instalar Playwright (solo para las capturas)
+        shell: pwsh
+        run: npm install --prefix "$env:RUNNER_TEMP/pw" playwright-core --no-audit --no-fund --loglevel=error
+      - name: Capturas de varias combinaciones de ajustes
+        shell: pwsh
+        env:
+          PW_MODULE: ${{ runner.temp }}\pw\node_modules\playwright-core
+        run: node .github/scripts/ui-shots.js

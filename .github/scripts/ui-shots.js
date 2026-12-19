@@ -1,0 +1,69 @@
+// Abre Aurora desde el codigo fuente con varias combinaciones de ajustes y hace capturas.
+// Las capturas se vuelcan al registro en base64 (SHOT-BEGIN/SHOT-DATA/SHOT-END) para poder revisarlas.
+const { _electron: electron } = require(process.env.PW_MODULE);
+const http = require('http');
+const path = require('path');
+const os = require('os');
+const fs = require('fs');
+
+const dump = (name, buf) => {
+  const b = buf.toString('base64');
+  console.log('SHOT-BEGIN ' + name);
+  for (let i = 0; i < b.length; i += 200) console.log('SHOT-DATA ' + b.slice(i, i + 200));
+  console.log('SHOT-END');
+};
+
+(async () => {
+  const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<title>Página de prueba</title><body style="font:20px sans-serif;padding:40px"><h1>Hola</h1><p>Contenido de una página web normal.</p>'); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port;
+  const exe = require(path.join(process.cwd(), 'node_modules', 'electron'));
+  const app = await electron.launch({ executablePath: exe, args: ['.', '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-ui-'))], cwd: process.cwd(), timeout: 60000 });
+  const win = await app.firstWindow();
+  const errs = [];
+  win.on('pageerror', e => { errs.push(e.message); console.log('PAGEERROR', e.message); });
+  await win.setViewportSize({ width: 1280, height: 800 }).catch(() => {});
+
+  async function scenario(name, settings, extra) {
+    await win.evaluate(s => { localStorage.setItem('settings', JSON.stringify(s)); localStorage.removeItem('session'); }, settings);
+    if (settings.__img) await win.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 1280; c.height = 800; const x = c.getContext('2d');
+      const g = x.createLinearGradient(0, 0, 1280, 800); g.addColorStop(0, '#2b5876'); g.addColorStop(1, '#c9a0dc'); x.fillStyle = g; x.fillRect(0, 0, 1280, 800);
+      localStorage.setItem('homebg', JSON.stringify(c.toDataURL('image/jpeg', .8)));
+    });
+    await win.reload();
+    await win.waitForFunction(() => document.title.includes('\u2014'), null, { timeout: 30000 });
+    await win.waitForFunction(() => document.querySelector('#twt').textContent.length >= 9 || document.body.classList.contains('nophr'), null, { timeout: 15000 });
+    if (extra) await extra();
+    await win.waitForTimeout(500);
+    dump(name + '.jpg', await win.screenshot({ type: 'jpeg', quality: 78 }));
+    console.log('OK ' + name);
+  }
+
+  // 1) por defecto: dos pestanas (una con pagina, otra con la portada)
+  await scenario('1-defecto', {}, async () => {
+    await win.fill('#url', `127.0.0.1:${port}`); await win.press('#url', 'Enter', { noWaitAfter: true });
+    await win.waitForTimeout(1500);
+    await win.evaluate(() => document.querySelector('#newtab').click());
+    await win.waitForSelector('#home.on');
+    await win.waitForFunction(() => document.querySelector('#twt').textContent.length >= 9, null, { timeout: 15000 });
+  });
+  // 2) ajustes (arriba, medio y abajo)
+  await scenario('2-ajustes', {}, async () => {
+    await win.evaluate(() => openPanel('settings')); await win.waitForTimeout(500);
+  });
+  for (const [n, y] of [['2b-ajustes', 640], ['2c-ajustes', 1300], ['2d-ajustes', 99999]]) {
+    await win.evaluate(v => { document.querySelector('#plist').scrollTop = v; }, y); await win.waitForTimeout(250);
+    dump(n + '.jpg', await win.screenshot({ type: 'jpeg', quality: 78 })); console.log('OK ' + n);
+  }
+  // 3-6) combinaciones
+  await scenario('3-claro-pildora', { theme: 'snow', tabs: 'pill', accent: 'mono', tstyle: 'cards', bg: 'gradient', radius: '3', name: 'Daniel' });
+  await scenario('4-papel-clasica', { theme: 'paper', tabs: 'classic', font: 'serif', bg: 'grid', dens: '2', fs: '14', accent: '#ff7a45', radius: '0' });
+  await scenario('5-noche-aurora', { theme: 'night', bg: 'aurora', font: 'modern', accent: '#ff6fa5', dens: '0', btns: false, hs: '1.3', phrases: 'Hola, Daniel\nQue tengas un gran dia' });
+  await scenario('6-imagen', { theme: 'forest', bg: 'image', dim: 35, __img: 1, hello: true, date: false, tiles: false });
+
+  console.log('ERRORS ' + JSON.stringify(errs));
+  await app.close().catch(() => {});
+  srv.close();
+  process.exit(0);
+})().catch(e => { console.log('FATAL', String(e.message).split('\n')[0]); process.exit(1); });

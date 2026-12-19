@@ -30,7 +30,19 @@ const icons = () => document.querySelectorAll('[data-i]').forEach(e => { e.inner
 const ENG = { Google: 'https://www.google.com/search?q=', DuckDuckGo: 'https://duckduckgo.com/?q=', Bing: 'https://www.bing.com/search?q=', Brave: 'https://search.brave.com/search?q=' };
 const COLORS = ['#35e0b0', '#8b7bff', '#4cc9ff', '#ff6fa5', '#ffb84d', '#ff7a45'];
 const SITES = [['Google', 'https://www.google.com'], ['YouTube', 'https://www.youtube.com'], ['Wikipedia', 'https://es.wikipedia.org'], ['GitHub', 'https://github.com'], ['Reddit', 'https://www.reddit.com'], ['Twitch', 'https://www.twitch.tv'], ['Spotify', 'https://open.spotify.com'], ['Mapas', 'https://www.openstreetmap.org']];
-let S = { theme: 'dark', accent: COLORS[0], engine: 'Google', bar: true, anim: true, block: true, ...load('settings', {}) };
+// Paletas: [id, nombre, fondo, panel, oscura]
+const PALS = [['carbon', 'Carbón', '#0e0e0f', '#1a1a1c', 1], ['night', 'Medianoche', '#0a0d14', '#151a27', 1], ['forest', 'Bosque', '#0b110e', '#16201b', 1], ['aurora', 'Aurora', '#081017', '#11202c', 1],
+  ['snow', 'Nieve', '#f7f7f5', '#ffffff', 0], ['paper', 'Papel', '#f4efe4', '#fbf8f1', 0], ['ice', 'Hielo', '#eef3f6', '#ffffff', 0]];
+const FONTS = {
+  system: '"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif',
+  modern: '"Bahnschrift","Segoe UI Variable Text","Segoe UI",sans-serif',
+  serif: 'Georgia,"Cambria","Times New Roman",serif',
+  mono: '"Cascadia Mono","Cascadia Code",Consolas,monospace'
+};
+const RAD = ['0px', '6px', '10px', '16px'];
+const LOOK = { theme: 'carbon', accent: COLORS[0], radius: '2', dens: '1', fs: '13', font: 'system', tabs: 'line', btns: true, bg: 'plain', dim: 40, hs: '1', tstyle: 'plain' };
+const DEF = { ...LOOK, engine: 'Google', bar: true, anim: true, block: true, name: '', hello: true, date: true, phr: true, phrases: '', tiles: true };
+let S = { ...DEF, ...load('settings', {}) };
 const warm = u => { if (/^https?:/.test(u || '')) ipcRenderer.send('preconnect', u); };
 let bms = load('bookmarks', SITES.map(([title, url]) => ({ title, url })));
 let hist = load('history', []);
@@ -46,19 +58,41 @@ function toURL(s) {
   return ENG[S.engine] + encodeURIComponent(s);
 }
 
+let homeImg = load('homebg', ''), appliedBg = null;
 function theme() {
-  const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  const n = parseInt(S.accent.slice(1), 16);
+  if (S.theme === 'dark') S.theme = 'carbon'; else if (S.theme === 'light') S.theme = 'snow';
+  const sysDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const id = S.theme === 'auto' ? (sysDark ? 'carbon' : 'snow') : (PALS.some(p => p[0] === S.theme) ? S.theme : 'carbon');
+  const dark = PALS.find(p => p[0] === id)[4] === 1;
+  const acc = S.accent === 'mono' ? (dark ? '#ececec' : '#1a1a1a') : (/^#[0-9a-f]{6}$/i.test(S.accent) ? S.accent : COLORS[0]);
+  const n = parseInt(acc.slice(1), 16);
   const lum = (n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114;
-  const r = document.documentElement;
-  r.dataset.t = dark ? 'dark' : 'light';
-  r.style.setProperty('--acc', S.accent);
-  r.style.setProperty('--on', lum > 150 ? '#06141a' : '#fff');
-  document.body.classList.toggle('noanim', !S.anim || matchMedia('(prefers-reduced-motion: reduce)').matches);
-  document.body.classList.toggle('nobar', !S.bar);
-  ipcRenderer.send('theme', S.theme);
+  const r = document.documentElement, st = r.style;
+  r.dataset.t = dark ? 'dark' : 'light'; r.dataset.p = id; r.dataset.d = S.dens;
+  st.setProperty('--acc', acc);
+  st.setProperty('--on', lum > 150 ? '#06141a' : '#fff');
+  st.setProperty('--r', RAD[+S.radius] || '10px');
+  st.setProperty('--fs', (+S.fs || 13) + 'px');
+  st.setProperty('--hs', S.hs);
+  st.setProperty('--dim', (+S.dim || 0) / 100);
+  st.setProperty('--font', FONTS[S.font] || FONTS.system);
+  const b = document.body.classList;
+  b.toggle('noanim', !S.anim || matchMedia('(prefers-reduced-motion: reduce)').matches);
+  b.toggle('nobar', !S.bar);
+  b.toggle('nobtns', !S.btns);
+  b.toggle('nophr', !S.phr);
+  b.toggle('tiles-cards', S.tstyle === 'cards');
+  ['line', 'pill', 'classic'].forEach(k => b.toggle('tabs-' + k, S.tabs === k));
+  const h = $('#home'), want = S.bg === 'image' && homeImg ? `url("${homeImg}")` : '';
+  h.dataset.bg = S.bg === 'image' && !homeImg ? 'plain' : S.bg;
+  if (appliedBg !== want) { appliedBg = want; h.style.backgroundImage = want; }
+  ipcRenderer.send('theme', S.theme === 'auto' ? 'auto' : dark ? 'dark' : 'light');
 }
-const saveS = () => { put('settings', S); ipcRenderer.send('block', S.block); theme(); renderBar(); if (panelName === 'settings') renderPanel(); };
+const saveS = () => {
+  put('settings', S); ipcRenderer.send('block', S.block); theme(); renderBar();
+  if (active && active.home) renderHome();
+  if (panelName === 'settings') { const st = $('#plist').scrollTop; renderPanel(); $('#plist').scrollTop = st; }
+};
 
 function toast(msg, ...btns) {
   const t = document.createElement('div');
@@ -125,7 +159,7 @@ function activate(t) {
   tabs.forEach(x => { x.el.classList.toggle('active', x === t); x.wv?.classList.toggle('on', x === t && !x.home); });
   const h = $('#home');
   h.classList.remove('on');
-  if (t.home) { renderHome(); void h.offsetWidth; h.classList.add('on'); $('#hq').value = ''; $('#hq').focus(); }
+  if (t.home) { renderHome(true); void h.offsetWidth; h.classList.add('on'); $('#hq').value = ''; $('#hq').focus(); }
   else if (t.wv) safe(() => t.wv.focus());
   progress(t.loading);
   t.el.scrollIntoView({ inline: 'nearest' });
@@ -348,11 +382,14 @@ urlEl.onkeydown = e => {
 $('#sug').onmousedown = e => { e.preventDefault(); const s = e.target.closest('.si'); if (s) go(sugs[+s.dataset.ix].u); };
 
 // ───────── Página de inicio ─────────
-function renderHome() {
-  const d = new Date(), h = d.getHours();
-  $('#hello').textContent = h < 6 || h >= 21 ? 'Buenas noches' : h < 13 ? 'Buenos días' : 'Buenas tardes';
+let lastTiles = '';
+function renderHome(force) {
+  const d = new Date(), h = d.getHours(), nm = (S.name || '').trim();
+  $('#hello').textContent = (h < 6 || h >= 21 ? 'Buenas noches' : h < 13 ? 'Buenos días' : 'Buenas tardes') + (nm ? ', ' + nm : '');
   $('#greet').textContent = d.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
-  $('#tiles').innerHTML = bms.slice(0, 8).map((b, i) => `<div class="tile" style="--i:${i}" data-u="${esc(b.url)}">${av(b.url)}<span class="n">${esc(b.title)}</span></div>`).join('');
+  $('#hello').hidden = !S.hello; $('#greet').hidden = !S.date; $('#tiles').hidden = !S.tiles;
+  const t = bms.slice(0, 8).map((b, i) => `<div class="tile" style="--i:${i}" data-u="${esc(b.url)}">${av(b.url)}<span class="n">${esc(b.title)}</span></div>`).join('');
+  if (force || t !== lastTiles) { lastTiles = t; $('#tiles').innerHTML = t; }
 }
 $('#tiles').onclick = e => { const t = e.target.closest('.tile'); if (t) navigate(active, t.dataset.u); };
 $('#hq').addEventListener('input', () => warm(ENG[S.engine]));
@@ -379,14 +416,36 @@ const dlRow = d => {
 };
 
 function settingsHTML() {
-  const seg = (k, o) => `<div class="seg" data-k="${k}">${o.map(([v, l]) => `<button data-v="${v}" class="${S[k] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const seg = (k, o) => `<div class="seg" data-k="${k}">${o.map(([v, l]) => `<button data-v="${v}" class="${String(S[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const tg = (k, l) => `<label class="tg">${l}<input type="checkbox" data-k="${k}" ${S[k] ? 'checked' : ''}></label>`;
-  return `<div class="set"><h4>Tema</h4>${seg('theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']])}
-<h4>Color de acento</h4><div class="sw" data-k="accent">${COLORS.map(c => `<button data-v="${c}" class="${S.accent === c ? 'on' : ''}" style="color:${c};background:${c}" title="${c}"></button>`).join('')}</div>
-<h4>Buscador</h4>${seg('engine', Object.keys(ENG).map(k => [k, k]))}
-<h4>Interfaz</h4>${tg('bar', 'Barra de marcadores')}${tg('anim', 'Animaciones')}
-<h4>Velocidad</h4>${tg('block', 'Bloquear anuncios y rastreadores')}
-<h4>Privacidad</h4><div class="setb"><button class="btn ghost" data-do="clear-hist">Borrar historial</button><button class="btn ghost" data-do="clear-data">Borrar cookies y caché</button></div></div>`;
+  const pal = `<div class="pal" data-k="theme"><button data-v="auto" class="${S.theme === 'auto' ? 'on' : ''}"><i style="--b:linear-gradient(90deg,#0e0e0f 50%,#f7f7f5 50%);--p:linear-gradient(90deg,#1a1a1c 50%,#fff 50%)"></i>Auto</button>${PALS.map(([id, l, b, p]) => `<button data-v="${id}" class="${S.theme === id ? 'on' : ''}"><i style="--b:${b};--p:${p}"></i>${l}</button>`).join('')}</div>`;
+  const custom = S.accent !== 'mono' && !COLORS.includes(S.accent);
+  const sw = `<div class="sw" data-k="accent"><button data-v="mono" class="mono ${S.accent === 'mono' ? 'on' : ''}" title="Monocromo"></button>${COLORS.map(c => `<button data-v="${c}" class="${S.accent === c ? 'on' : ''}" style="color:${c};background:${c}" title="${c}"></button>`).join('')}<label class="${custom ? 'on' : ''}" title="Color propio"><input type="color" data-k="accent" value="${custom ? S.accent : '#35e0b0'}"></label></div>`;
+  const img = S.bg === 'image' ? `<div class="setb row"><button class="btn ghost" data-do="pick-bg">${homeImg ? 'Cambiar imagen' : 'Elegir imagen'}</button>${homeImg ? '<button class="btn ghost" data-do="clear-bg">Quitar</button>' : ''}</div>
+<h5>Atenuar imagen</h5><div class="rng"><input type="range" min="0" max="90" step="5" data-k="dim" value="${S.dim}"><span id="dimv">${S.dim}%</span></div>` : '';
+  return `<div class="set"><h4>Aspecto</h4>
+<h5>Paleta</h5>${pal}
+<h5>Color de acento</h5>${sw}
+<h5>Esquinas</h5>${seg('radius', [['0', 'Cuadradas'], ['1', 'Suaves'], ['2', 'Redondas'], ['3', 'Muy redondas']])}
+<h5>Densidad</h5>${seg('dens', [['0', 'Compacta'], ['1', 'Normal'], ['2', 'Amplia']])}
+<h5>Tamaño del texto</h5>${seg('fs', [['12', 'Pequeño'], ['13', 'Normal'], ['14', 'Grande'], ['15', 'Muy grande']])}
+<h5>Tipografía</h5>${seg('font', [['system', 'Sistema'], ['modern', 'Moderna'], ['serif', 'Serif'], ['mono', 'Mono']])}
+<h4>Barras</h4>
+<h5>Estilo de pestañas</h5>${seg('tabs', [['line', 'Línea'], ['pill', 'Píldora'], ['classic', 'Clásica']])}
+${tg('bar', 'Barra de marcadores')}${tg('btns', 'Botones de descargas e historial')}
+<h4>Portada</h4>
+<h5>Fondo</h5>${seg('bg', [['plain', 'Liso'], ['gradient', 'Degradado'], ['grid', 'Puntos'], ['aurora', 'Aurora'], ['image', 'Imagen']])}${img}
+<h5>Tu nombre</h5><input class="txt" type="text" data-k="name" maxlength="24" placeholder="Para saludarte por tu nombre" value="${esc(S.name)}" spellcheck="false">
+<h5>Tamaño del saludo</h5>${seg('hs', [['0.75', 'Pequeño'], ['1', 'Normal'], ['1.3', 'Grande']])}
+${tg('hello', 'Saludo')}${tg('date', 'Fecha y hora')}${tg('phr', 'Frases animadas')}${tg('tiles', 'Accesos directos')}
+<h5>Estilo de accesos</h5>${seg('tstyle', [['plain', 'Sin tarjeta'], ['cards', 'Tarjetas']])}
+<h5>Tus frases</h5><textarea class="txt" data-k="phrases" maxlength="900" spellcheck="false" placeholder="Una por línea. Si lo dejas vacío salen las de Aurora.">${esc(S.phrases)}</textarea>
+<p class="note">Se escriben y se borran solas en la portada, en el orden que pongas.</p>
+<h4>Navegador</h4>
+<h5>Buscador</h5>${seg('engine', Object.keys(ENG).map(k => [k, k]))}
+${tg('anim', 'Animaciones')}${tg('block', 'Bloquear anuncios y rastreadores')}
+<h4>Privacidad</h4><div class="setb"><button class="btn ghost" data-do="clear-hist">Borrar historial</button><button class="btn ghost" data-do="clear-data">Borrar cookies y caché</button></div>
+<h4>Restablecer</h4><div class="setb"><button class="btn ghost" data-do="reset-look">Restablecer el aspecto</button></div></div>`;
 }
 
 function renderPanel() {
@@ -411,13 +470,48 @@ function renderPanel() {
 $('#ptabs').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { panelName = b.dataset.p; $('#pq').value = ''; renderPanel(); } };
 $('#pq').oninput = renderPanel;
 $('#px').onclick = closePanel;
-$('#plist').onchange = e => { const k = e.target.dataset.k; if (k) { S[k] = e.target.checked; saveS(); } };
+$('#plist').onchange = e => { const el = e.target, k = el.dataset.k; if (k && el.type === 'checkbox') { S[k] = el.checked; saveS(); } };
+// Controles que se actualizan al instante sin redibujar el panel (deslizador, color, texto)
+$('#plist').oninput = e => {
+  const el = e.target, k = el.dataset.k;
+  if (!k) return;
+  if (el.type === 'range') { S[k] = +el.value; const v = $('#dimv'); if (v) v.textContent = el.value + '%'; }
+  else if (el.type === 'color') { S[k] = el.value; el.closest('.sw').querySelectorAll('button').forEach(b => b.classList.remove('on')); el.parentElement.classList.add('on'); }
+  else if (el.type === 'text' || el.tagName === 'TEXTAREA') S[k] = el.value;
+  else return;
+  put('settings', S); theme();
+  if (k === 'name' && active && active.home) renderHome();
+};
+function pickBg() {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
+  i.onchange = () => {
+    const f = i.files[0]; if (!f) return;
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => {
+      const k = Math.min(1, 1920 / img.width), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      for (const q of [.82, .6, .4]) {
+        try { const d = c.toDataURL('image/jpeg', q); put('homebg', d); homeImg = d; S.bg = 'image'; appliedBg = null; return saveS(); } catch {}
+      }
+      toast('La imagen es demasiado grande');
+    };
+    img.onerror = () => toast('No se pudo abrir esa imagen');
+    img.src = url;
+  };
+  i.click();
+}
 $('#plist').onclick = e => {
   const g = e.target.closest('[data-k]'), v = e.target.closest('button[data-v]');
   if (g && v) { S[g.dataset.k] = v.dataset.v; return saveS(); }
   const d = e.target.closest('[data-do]');
   if (d) {
-    if (d.dataset.do === 'clear-hist') { hist = []; put('history', hist); toast('Historial borrado'); }
+    const w = d.dataset.do;
+    if (w === 'pick-bg') return pickBg();
+    if (w === 'clear-bg') { homeImg = ''; localStorage.removeItem('homebg'); S.bg = 'plain'; return saveS(); }
+    if (w === 'reset-look') { Object.assign(S, LOOK); saveS(); return toast('Aspecto restablecido'); }
+    if (w === 'clear-hist') { hist = []; put('history', hist); toast('Historial borrado'); }
     else { ipcRenderer.send('clear-data'); toast('Cookies y caché borrados'); }
     return renderPanel();
   }
@@ -528,14 +622,17 @@ function startTyper() {
   const rest = ['¿Qué quieres descubrir?', 'Pregunta lo que quieras', '¿Qué te pica la curiosidad?', 'Hoy es un buen día para aprender algo nuevo',
     '¿Buscamos algo juntos?', 'Tu próxima idea empieza aquí', 'Escribe y encuentra al instante'];
   for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
-  const list = ['¿Qué buscamos hoy?', ...rest];
+  const defList = ['¿Qué buscamos hoy?', ...rest];
+  const phList = () => { const c = (S.phrases || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 30); return c.length ? c : defList; };
   let i = 0, n = 0, del = false;
   const next = (ms) => setTimeout(tick, ms);
   function tick() {
-    if (!$('#home').classList.contains('on')) return next(400);   // sin portada visible no gasta nada
+    if (!$('#home').classList.contains('on') || !S.phr) return next(400);   // sin portada visible no gasta nada
+    const list = phList();
     if (!S.anim) {                                                // animaciones desactivadas en Aurora: frase fija
       out.textContent = list[0]; box.classList.remove('typing'); i = 0; n = 0; del = false; return next(1000);
     }
+    if (i >= list.length) i = 0;
     const full = list[i];
     if (!del) {
       n++; out.textContent = full.slice(0, n); box.classList.add('typing');
