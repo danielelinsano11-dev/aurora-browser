@@ -99,10 +99,11 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 760, minHeight: 500, show: false, autoHideMenuBar: true,
     backgroundColor: '#081017', title: 'Aurora',
-    webPreferences: { nodeIntegration: true, contextIsolation: false, webviewTag: true }
+    webPreferences: { nodeIntegration: true, contextIsolation: false, webviewTag: true, v8CacheOptions: 'bypassHeatCheck' }
   });
   win.loadFile('index.html');
   win.once('ready-to-show', () => win.show());
+  setTimeout(() => { if (win && !win.isDestroyed() && !win.isVisible()) win.show(); }, 1200); // nunca más de ~1,2 s sin ventana
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   // Las páginas web nunca reciben acceso a Node
@@ -118,6 +119,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(process.platform === 'darwin'
     ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
 
+  createWindow(); // la interfaz empieza a cargar mientras se configura la sesión
   ws = session.fromPartition('persist:web'); // sesión de las páginas (cookies, caché…)
   ws.setUserAgent(ws.getUserAgent().replace(/\s(Electron|aurora-browser|Aurora)\/\S+/g, ''));
   ws.setPermissionRequestHandler((_, perm, cb, d) => {
@@ -131,7 +133,6 @@ app.whenReady().then(() => {
   ws.on('will-download', (_, item) => track(item));
   ws.webRequest.onBeforeRequest({ urls: TRACKERS.map(d => `*://*.${d}/*`) }, (d, cb) => cb({ cancel: blockOn && d.resourceType !== 'mainFrame' }));
 
-  createWindow();
   app.on('activate', () => !BrowserWindow.getAllWindows().length && createWindow());
 });
 
@@ -140,7 +141,7 @@ ipcMain.on('block', (_, on) => { blockOn = !!on; });
 ipcMain.on('preconnect', (_, u) => {
   try {
     const x = new URL(String(u));
-    if (!/^https?:$/.test(x.protocol) || Date.now() - (warmed.get(x.origin) || 0) < 15000) return;
+    if (!/^https?:$/.test(x.protocol) || Date.now() - (warmed.get(x.origin) || 0) < 4000) return;
     if (warmed.size > 200) warmed.clear();
     warmed.set(x.origin, Date.now());
     ws?.preconnect({ url: x.origin, numSockets: 2 });

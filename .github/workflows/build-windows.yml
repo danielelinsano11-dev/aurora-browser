@@ -23,8 +23,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download 50119792582 -R ${{ github.repository }} --name Aurora-Windows --dir baseline
+      - name: Instalar Playwright (solo para las pruebas)
+        shell: pwsh
+        run: npm install --prefix "$env:RUNNER_TEMP/pw" playwright-core --no-audit --no-fund --loglevel=error
       - name: Probar el instalador en Windows
         shell: pwsh
+        env:
+          PW_MODULE: ${{ runner.temp }}\pw\node_modules\playwright-core
         run: |
           $old = Get-ChildItem baseline -Recurse -Filter 'Aurora-1.0.0-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
           $oldPath = if ($old) { $old.FullName } else { '' }
@@ -35,3 +40,9 @@ jobs:
           path: dist/*.exe
           compression-level: 0
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Aurora-capturas
+          path: shots/*.png
+          if-no-files-found: ignore

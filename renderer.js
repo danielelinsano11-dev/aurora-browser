@@ -141,11 +141,24 @@ function navigate(t, url) {
   activate(t);
 }
 
-function attach(t, url) {
+// Webview de reserva: ya arrancado (proceso listo) para que la primera página de cada pestaña salga sin esperar
+let spare = null;
+function makeSpare() {
+  if (spare) return;
   const w = document.createElement('webview');
   w.setAttribute('partition', 'persist:web');
   w.setAttribute('allowpopups', '');
-  w.setAttribute('src', url);
+  w.setAttribute('src', 'about:blank');
+  w.addEventListener('dom-ready', () => { w.warm = true; }, { once: true });
+  $('#views').append(w);
+  spare = w;
+}
+
+function attach(t, url) {
+  const hot = !!(spare && spare.warm);
+  let w;
+  if (hot) { w = spare; spare = null; setTimeout(makeSpare, 2500); }
+  else { w = document.createElement('webview'); w.setAttribute('partition', 'persist:web'); w.setAttribute('allowpopups', ''); w.setAttribute('src', url); }
   t.wv = w;
   const on = (ev, f) => w.addEventListener(ev, f);
   on('dom-ready', () => { t.ready = true; safe(() => w.setZoomFactor(t.zoom)); if (t.dark) injectDark(t); sync(); });
@@ -168,7 +181,8 @@ function attach(t, url) {
   });
   on('enter-html-full-screen', () => document.body.classList.add('fs'));
   on('leave-html-full-screen', () => document.body.classList.remove('fs'));
-  $('#views').append(w);
+  if (hot) { t.ready = true; safe(() => w.setZoomFactor(t.zoom)); Promise.resolve(safe(() => w.loadURL(url))).catch(() => {}); }
+  else $('#views').append(w);
 }
 
 function paint(t) {
@@ -327,11 +341,12 @@ function suggest() {
     { u: toURL(q), t: /\s/.test(q) || !/\./.test(q) ? `Buscar «${q}»` : q, ic: 'search' },
     ...m.map(x => ({ u: x.url, t: x.title || x.url, s: host(x.url), ic: bms.includes(x) ? 'star' : 'clock' }))
   ];
+  if (sugs[0].u.startsWith(ENG[S.engine])) warm(sugs[0].u);
   if (sugs[1]) warm(sugs[1].u);
   box.innerHTML = sugs.map((s, i) => `<div class="si" data-ix="${i}">${svg(s.ic)}<b>${esc(s.t)}</b><small>${esc(s.s || '')}</small></div>`).join('');
   box.classList.add('on');
 }
-urlEl.onfocus = () => setTimeout(() => urlEl.select());
+urlEl.onfocus = () => { warm(ENG[S.engine]); setTimeout(() => urlEl.select()); };
 urlEl.oninput = suggest;
 urlEl.onblur = () => { $('#sug').classList.remove('on'); sync(); };
 urlEl.onkeydown = e => {
@@ -354,6 +369,8 @@ function renderHome() {
   $('#tiles').innerHTML = bms.slice(0, 8).map((b, i) => `<div class="tile" style="--i:${i}" data-u="${esc(b.url)}">${av(b.url)}<span class="n">${esc(b.title)}</span></div>`).join('');
 }
 $('#tiles').onclick = e => { const t = e.target.closest('.tile'); if (t) navigate(active, t.dataset.u); };
+$('#hq').addEventListener('input', () => warm(ENG[S.engine]));
+$('#hq').addEventListener('focus', () => warm(ENG[S.engine]));
 $('#hform').onsubmit = e => { e.preventDefault(); go(toURL($('#hq').value)); };
 
 // ───────── Panel lateral: historial, marcadores, descargas, ajustes ─────────
@@ -519,6 +536,33 @@ const hover = e => { const el = e.target.closest('[data-u]'); if (el) warm(el.da
 $('#tiles').addEventListener('mouseover', hover);
 $('#bmbar').addEventListener('mouseover', hover);
 
+// ───────── Frases de la portada: se escriben y se borran solas ─────────
+function startTyper() {
+  const out = $('#twt'), box = $('#tw');
+  const rest = ['¿Qué quieres descubrir?', 'Pregunta lo que quieras', '¿Qué te pica la curiosidad?', 'Hoy es un buen día para aprender algo nuevo',
+    '¿Buscamos algo juntos?', 'Tu próxima idea empieza aquí', 'Escribe y encuentra al instante'];
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  const list = ['¿Qué buscamos hoy?', ...rest];
+  let i = 0, n = 0, del = false;
+  const next = (ms) => setTimeout(tick, ms);
+  function tick() {
+    if (document.hidden || !$('#home').classList.contains('on')) return next(400);   // sin portada visible no gasta nada
+    if (document.body.classList.contains('noanim')) {                                // animaciones desactivadas: frase fija
+      out.textContent = list[0]; box.classList.remove('typing'); i = 0; n = 0; del = false; return next(1000);
+    }
+    const full = list[i];
+    if (!del) {
+      n++; out.textContent = full.slice(0, n); box.classList.add('typing');
+      if (n >= full.length) { del = true; box.classList.remove('typing'); return next(1900); }  // pausa leyendo, cursor parpadeando
+      return next(45 + Math.random() * 55);
+    }
+    n--; out.textContent = full.slice(0, n); box.classList.add('typing');
+    if (n <= 0) { del = false; i = (i + 1) % list.length; box.classList.remove('typing'); return next(450); }
+    next(22 + Math.random() * 22);
+  }
+  next(500);
+}
+
 // ───────── Arranque ─────────
 icons();
 theme();
@@ -527,5 +571,7 @@ warm(ENG[S.engine]);
 renderBar();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
 const ses = load('session', null);
+setTimeout(makeSpare, 700);
+startTyper();
 if (ses && ses.u && ses.u.length) { ses.u.forEach(u => newTab(u, false)); activate(tabs[ses.a] || tabs[0]); }
 else newTab();
