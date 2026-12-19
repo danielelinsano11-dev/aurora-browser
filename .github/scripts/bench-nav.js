@@ -17,10 +17,14 @@ const median = a => { const s = a.filter(x => x >= 0).sort((x, y) => x - y); ret
     args: ['--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows']
   });
   const win = await app.firstWindow();
-  win.on('pageerror', e => log('pageerror', e.message));
+  const errs = [];
+  win.on('pageerror', e => { errs.push(e.message); log('pageerror', e.message); });
+  win.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await win.waitForFunction(() => document.title.includes('\u2014'), null, { timeout: 30000 });
 
   // ---- frases animadas de la portada (solo existen en la version nueva) ----
+  res.diag = await win.evaluate(() => ({ vis: document.visibilityState, focus: document.hasFocus(), noanim: document.body.classList.contains('noanim'), home: document.querySelector('#home').className, tw: document.querySelector('#twt') ? document.querySelector('#twt').textContent : null }));
+  log('diag', JSON.stringify(res.diag));
   if (await win.$('#twt')) {
     const seen = []; let shotDone = false, still = 0;
     for (let t = 0; t < 150; t++) {            // 15 s a 100 ms
@@ -46,7 +50,7 @@ const median = a => { const s = a.filter(x => x >= 0).sort((x, y) => x - y); ret
     await win.waitForTimeout(3500);                         // el usuario tarda unos segundos en escribir
     await win.fill('#url', text);
     const t0 = Date.now();
-    await win.press('#url', 'Enter');
+    await win.press('#url', 'Enter', { noWaitAfter: true, timeout: 10000 });
     try {
       await win.waitForFunction(p => {
         const w = document.querySelector('webview.on');
@@ -62,6 +66,7 @@ const median = a => { const s = a.filter(x => x >= 0).sort((x, y) => x - y); ret
 
   await app.close().catch(() => {});
   srv.close();
+  res.errors = errs.slice(0, 5);
   console.log(JSON.stringify(res));
   process.exit(res.local === null ? 2 : 0);
-})().catch(e => { console.error('[nav] ERROR', e.message); process.exit(1); });
+})().catch(e => { console.error('[nav] ERROR', String(e.message).split('\n')[0]); process.exit(1); });

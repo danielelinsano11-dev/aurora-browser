@@ -141,24 +141,11 @@ function navigate(t, url) {
   activate(t);
 }
 
-// Webview de reserva: ya arrancado (proceso listo) para que la primera página de cada pestaña salga sin esperar
-let spare = null;
-function makeSpare() {
-  if (spare) return;
+function attach(t, url) {
   const w = document.createElement('webview');
   w.setAttribute('partition', 'persist:web');
   w.setAttribute('allowpopups', '');
-  w.setAttribute('src', 'about:blank');
-  w.addEventListener('dom-ready', () => { w.warm = true; }, { once: true });
-  $('#views').append(w);
-  spare = w;
-}
-
-function attach(t, url) {
-  const hot = !!(spare && spare.warm);
-  let w;
-  if (hot) { w = spare; spare = null; setTimeout(makeSpare, 2500); }
-  else { w = document.createElement('webview'); w.setAttribute('partition', 'persist:web'); w.setAttribute('allowpopups', ''); w.setAttribute('src', url); }
+  w.setAttribute('src', url);
   t.wv = w;
   const on = (ev, f) => w.addEventListener(ev, f);
   on('dom-ready', () => { t.ready = true; safe(() => w.setZoomFactor(t.zoom)); if (t.dark) injectDark(t); sync(); });
@@ -181,8 +168,7 @@ function attach(t, url) {
   });
   on('enter-html-full-screen', () => document.body.classList.add('fs'));
   on('leave-html-full-screen', () => document.body.classList.remove('fs'));
-  if (hot) { t.ready = true; safe(() => w.setZoomFactor(t.zoom)); Promise.resolve(safe(() => w.loadURL(url))).catch(() => {}); }
-  else $('#views').append(w);
+  $('#views').append(w);
 }
 
 function paint(t) {
@@ -546,8 +532,8 @@ function startTyper() {
   let i = 0, n = 0, del = false;
   const next = (ms) => setTimeout(tick, ms);
   function tick() {
-    if (document.hidden || !$('#home').classList.contains('on')) return next(400);   // sin portada visible no gasta nada
-    if (document.body.classList.contains('noanim')) {                                // animaciones desactivadas: frase fija
+    if (!$('#home').classList.contains('on')) return next(400);   // sin portada visible no gasta nada
+    if (!S.anim) {                                                // animaciones desactivadas en Aurora: frase fija
       out.textContent = list[0]; box.classList.remove('typing'); i = 0; n = 0; del = false; return next(1000);
     }
     const full = list[i];
@@ -571,7 +557,6 @@ warm(ENG[S.engine]);
 renderBar();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
 const ses = load('session', null);
-setTimeout(makeSpare, 700);
 startTyper();
 if (ses && ses.u && ses.u.length) { ses.u.forEach(u => newTab(u, false)); activate(tabs[ses.a] || tabs[0]); }
 else newTab();
