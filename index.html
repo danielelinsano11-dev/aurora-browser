@@ -10,6 +10,8 @@
   <div id="tabstrip">
     <div id="tabs"></div>
     <button class="ib" id="newtab" data-i="plus" title="Nueva pestaña (Ctrl+T)"></button>
+    <div id="dragfill"></div>
+    <div id="wco"></div>
   </div>
   <div id="toolbar">
     <button class="ib" id="back" data-i="back" title="Atrás (Alt+←)"></button>
@@ -18,7 +20,7 @@
     <button class="ib" id="homebtn" data-i="home" title="Inicio"></button>
     <div id="omni">
       <span id="lock"></span>
-      <input id="url" spellcheck="false" autocomplete="off" placeholder="Busca en la web o escribe una dirección">
+      <div class="uw"><div id="ud"></div><input id="url" spellcheck="false" autocomplete="off" placeholder="Busca en la web o escribe una dirección"></div>
       <button class="ib" id="star" data-i="star" title="Guardar marcador (Ctrl+D)"></button>
       <div id="sug"></div>
     </div>
@@ -36,24 +38,27 @@
   <section id="home">
     <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>
     <div class="hc">
-      <h1 id="hello"></h1>
       <p id="greet"></p>
+      <div id="clock"></div>
+      <h1 id="hello"></h1>
       <p id="tw" aria-live="off"><span id="twt"></span><i class="caret"></i></p>
       <form id="hform">
         <span data-i="search"></span>
         <input id="hq" placeholder="Busca en la web o escribe una dirección" autocomplete="off" spellcheck="false">
+        <button type="button" id="eng" title="Cambiar de buscador"></button>
       </form>
       <div id="tiles"></div>
     </div>
+    <footer id="hfoot"><span id="shield"></span><span><kbd>Ctrl</kbd><kbd>L</kbd> para escribir una dirección</span></footer>
   </section>
 
   <section id="err">
     <div class="ec">
-      <span data-i="warn" class="eic"></span>
+      <div class="eic" data-i="wifioff"></div>
       <h2>No se pudo cargar la página</h2>
       <p id="emsg"></p>
-      <p class="fix">Revisa tu conexión o la dirección e inténtalo de nuevo.</p>
-      <button class="btn" id="retry">Reintentar</button>
+      <ul class="tips"><li>Comprueba tu conexión a internet</li><li>Revisa que la dirección esté bien escrita</li></ul>
+      <div class="eb"><button class="btn" id="retry">Reintentar</button><button class="btn ghost" id="ehome">Ir al inicio</button></div>
     </div>
   </section>
 

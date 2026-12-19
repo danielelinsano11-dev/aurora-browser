@@ -31,7 +31,8 @@ const TRACKERS = ['doubleclick.net', 'googlesyndication.com', 'googleadservices.
   'indexww.com', 'spotxchange.com', 'tapad.com', 'krxd.net', 'bluekai.com', 'demdex.net', 'exelator.com', 'rlcdn.com', 'agkn.com',
   'mathtag.com', 'adsymptotic.com', 'liadm.com', 'hotjar.com', 'mouseflow.com', 'crazyegg.com', 'fullstory.com', 'clarity.ms',
   'ads-twitter.com', 'analytics.tiktok.com', 'bat.bing.com', 'px.ads.linkedin.com', 'ads.linkedin.com'];
-let blockOn = true;
+let blockOn = true, blocked = 0, blockedTimer = null;
+const isWin = process.platform === 'win32';
 const warmed = new Map();
 const asks = new Map(), dls = new Map();
 let askId = 0;
@@ -99,6 +100,8 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 760, minHeight: 500, show: false, autoHideMenuBar: true,
     backgroundColor: '#0e0e0f', title: 'Aurora', icon: path.join(__dirname, 'build', 'icon.png'),
+    // Windows: las pestañas ocupan la barra de título y los botones de la ventana (minimizar, maximizar, cerrar) se dibujan encima
+    ...(isWin ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#0e0e0f', symbolColor: '#ececec', height: 40 } } : {}),
     webPreferences: { nodeIntegration: true, contextIsolation: false, webviewTag: true, v8CacheOptions: 'bypassHeatCheck' }
   });
   win.loadFile('index.html');
@@ -131,7 +134,11 @@ app.whenReady().then(() => {
     send('perm', id, h, ASK[perm]);
   });
   ws.on('will-download', (_, item) => track(item));
-  ws.webRequest.onBeforeRequest({ urls: TRACKERS.map(d => `*://*.${d}/*`) }, (d, cb) => cb({ cancel: blockOn && d.resourceType !== 'mainFrame' }));
+  ws.webRequest.onBeforeRequest({ urls: TRACKERS.map(d => `*://*.${d}/*`) }, (d, cb) => {
+    const hit = blockOn && d.resourceType !== 'mainFrame';
+    if (hit) { blocked++; if (!blockedTimer) blockedTimer = setTimeout(() => { blockedTimer = null; send('blocked', blocked); blocked = 0; }, 1500); }
+    cb({ cancel: hit });
+  });
 
   app.on('activate', () => !BrowserWindow.getAllWindows().length && createWindow());
 });
@@ -151,6 +158,15 @@ ipcMain.on('perm-reply', (_, id, ok) => { asks.get(id)?.(ok); asks.delete(id); }
 ipcMain.on('dl-cancel', (_, id) => dls.get(id)?.cancel());
 ipcMain.on('copy', (_, t) => clipboard.writeText(String(t)));
 ipcMain.on('fullscreen', () => win && win.setFullScreen(!win.isFullScreen()));
+ipcMain.on('chrome', (_, o) => {
+  if (!isWin || !win || win.isDestroyed()) return;
+  try { win.setTitleBarOverlay({ color: String(o.color), symbolColor: String(o.symbol), height: Math.max(28, Math.min(64, +o.height || 40)) }); } catch {}
+});
+// Menú nativo desde la interfaz (clic derecho en pestañas): devuelve el id elegido
+ipcMain.handle('popup', (_, items) => new Promise(res => {
+  const t = (items || []).map(i => i === '-' ? { type: 'separator' } : { label: String(i.l), enabled: i.on !== false, ...(i.chk != null ? { type: 'checkbox', checked: !!i.chk } : {}), click: () => res(i.id) });
+  Menu.buildFromTemplate(t).popup({ window: win, callback: () => res(null) });
+}));
 ipcMain.on('theme', (_, t) => { nativeTheme.themeSource = t === 'auto' ? 'system' : t; });
 ipcMain.on('clear-data', async () => { await ws.clearStorageData(); await ws.clearCache(); });
 app.on('window-all-closed', () => process.platform !== 'darwin' && app.quit());
