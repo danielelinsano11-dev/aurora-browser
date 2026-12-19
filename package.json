@@ -25,7 +25,8 @@
       "index.html",
       "renderer.js",
       "style.css",
-      "package.json"
+      "package.json",
+      "build/icon.png"
     ],
     "asar": true,
     "win": {
@@ -44,7 +45,7 @@
         }
       ],
       "artifactName": "Aurora-${version}-${arch}.${ext}",
-      "icon": "build/icon.png"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -57,7 +58,12 @@
         "es_ES"
       ],
       "language": "3082",
-      "runAfterFinish": true
+      "runAfterFinish": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeader": "build/installerHeader.bmp",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp"
     },
     "portable": {
       "artifactName": "Aurora-Portable-${version}.${ext}"

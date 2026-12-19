@@ -34,6 +34,10 @@ jobs:
           $old = Get-ChildItem baseline -Recurse -Filter 'Aurora-1.0.0-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
           $oldPath = if ($old) { $old.FullName } else { '' }
           ./.github/scripts/test-installer.ps1 -Installer (Resolve-Path dist/Aurora-1.0.0-x64.exe).Path -Baseline $oldPath
+      - name: Revisar iconos y asistente del instalador
+        continue-on-error: true
+        shell: pwsh
+        run: ./.github/scripts/check-icons.ps1 -Installer (Resolve-Path dist/Aurora-1.0.0-x64.exe).Path
       - uses: actions/upload-artifact@v4
         with:
           name: Aurora-Windows

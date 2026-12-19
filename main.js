@@ -98,7 +98,7 @@ app.on('web-contents-created', (_, wc) => {
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 760, minHeight: 500, show: false, autoHideMenuBar: true,
-    backgroundColor: '#0e0e0f', title: 'Aurora',
+    backgroundColor: '#0e0e0f', title: 'Aurora', icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { nodeIntegration: true, contextIsolation: false, webviewTag: true, v8CacheOptions: 'bypassHeatCheck' }
   });
   win.loadFile('index.html');
