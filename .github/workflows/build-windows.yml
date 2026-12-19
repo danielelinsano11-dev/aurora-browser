@@ -46,3 +46,13 @@ jobs:
           name: Aurora-capturas
           path: shots/*.png
           if-no-files-found: ignore
+      - name: Capturas en el registro (para revisarlas sin descargar nada)
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem shots -Filter *.png -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "SHOT-BEGIN $($_.Name)"
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            for ($i = 0; $i -lt $b.Length; $i += 200) { Write-Host "SHOT-DATA $($b.Substring($i, [Math]::Min(200, $b.Length - $i)))" }
+            Write-Host 'SHOT-END'
+          }

@@ -51,6 +51,7 @@ const median = a => { const s = a.filter(x => x >= 0).sort((x, y) => x - y); ret
     await win.waitForSelector('#home.on');
     await win.waitForTimeout(3500);                         // el usuario tarda unos segundos en escribir
     await win.fill('#url', text);
+    await win.waitForTimeout(1500);                         // lo que tarda alguien en escribir antes de pulsar Enter
     const t0 = Date.now();
     await win.press('#url', 'Enter', { noWaitAfter: true, timeout: 10000 });
     try {
